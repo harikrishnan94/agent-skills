@@ -28,6 +28,11 @@ OUT = ROOT / "dist/single-file"
 SKILLS = {
     "humanize": ([], None),
     "plain-prose": ([], None),
+    "pr-description": (
+        [],
+        ("check_body.py", "Checker script", "Step 5 runs this script.",
+         "./tmp/check_body.py"),
+    ),
     "reduce-complexity": ([], None),
     "review-pr": (
         ["clickhouse.md", "evidence.md", "comments.md"],
@@ -44,6 +49,15 @@ SKILLS = {
 # source file: [(text in the source, text in the copy)]
 # The source text matches however its paragraph is wrapped.
 REWRITES = {
+    "pr-description/SKILL.md": [
+        ('Run `python3 "<skill dir>/scripts/check_body.py"\n'
+         "   ./tmp/pr-body.md",
+         "Save the checker script as `./tmp/check_body.py` and check the copy, as\n"
+         "   [Checker script](#checker-script) describes. Then run `python3\n"
+         "   ./tmp/check_body.py ./tmp/pr-body.md"),
+        (" Installed copies are\n"
+         "   symlinks, so resolve the skill directory with `realpath` first.", ""),
+    ],
     "review-pr/SKILL.md": [
         ("[references/clickhouse.md](references/clickhouse.md)",
          "[ClickHouse specifics](#clickhouse-specifics)"),
