@@ -61,8 +61,7 @@ Body: Thanks for the PR, @namtran1812! Requesting changes, details inline. Main 
 - **2. Explain:** done
   - Parts n/a: 7 (the author gave no numbers)
 - **3. Structural passes:** done
-  - reduce-complexity: subagent; reported dead resubmit branches; kept as a finding
-  - humanize: subagent; nothing to change
+  - clean-change: subagent; reported dead resubmit branches; kept as a finding
   - plain-prose: subagent; description has no numbers; dropped, covered by the performance ask
 - **4. Evidence:** done
   - Performance: applied: no numbers, no perf test, grid of sizes requested
@@ -102,23 +101,23 @@ class CheckReviewTests(unittest.TestCase):
 
     def test_structural_pass_names_subagent_or_inline(self):
         bare = (
-            "  - reduce-complexity: reported dead resubmit branches; kept as a finding"
+            "  - clean-change: reported dead resubmit branches; kept as a finding"
         )
         problems = problems_after(
-            "  - reduce-complexity: subagent; reported dead resubmit branches; kept as a finding",
+            "  - clean-change: subagent; reported dead resubmit branches; kept as a finding",
             bare)
-        self.assertProblem(problems, "'reduce-complexity' must start with 'subagent;'")
+        self.assertProblem(problems, "'clean-change' must start with 'subagent;'")
         missing_reason = problems_after(
-            "  - humanize: subagent; nothing to change",
-            "  - humanize: inline; nothing to change")
-        self.assertProblem(missing_reason, "'humanize' must start with 'subagent;'")
+            "  - clean-change: subagent; reported dead resubmit branches; kept as a finding",
+            "  - clean-change: inline; reported dead resubmit branches; kept as a finding")
+        self.assertProblem(missing_reason, "'clean-change' must start with 'subagent;'")
         no_report = problems_after(
             "  - plain-prose: subagent; description has no numbers; dropped, covered by the performance ask",
             "  - plain-prose: subagent;")
         self.assertProblem(no_report, "'plain-prose' must start with 'subagent;'")
         inline = GOOD.replace(
-            "  - humanize: subagent; nothing to change",
-            "  - humanize: inline: host has no subagents; nothing to change",
+            "  - clean-change: subagent; reported dead resubmit branches; kept as a finding",
+            "  - clean-change: inline: host has no subagents; reported dead resubmit branches",
             1)
         self.assertEqual(check_review.check(inline), [])
 
@@ -156,7 +155,7 @@ class CheckReviewTests(unittest.TestCase):
         self.assertProblem(problems, "part 9 (Interaction) has no text")
 
     def test_not_done_needs_incomplete_first_line(self):
-        not_done = "- **3. Structural passes:** not done: reduce-complexity could not run"
+        not_done = "- **3. Structural passes:** not done: clean-change could not run"
         problems = problems_after("- **3. Structural passes:** done", not_done)
         self.assertProblem(problems, "must start with 'Incomplete: <steps>.'")
         fixed = GOOD.replace("- **3. Structural passes:** done", not_done, 1).replace(

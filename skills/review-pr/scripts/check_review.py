@@ -42,7 +42,7 @@ RECORD = [
     (1, "Gather", ["Author", "Issues", "CI caused by PR", "Existing reviews",
                    "Repo review skill", "Overlapping PRs"]),
     (2, "Explain", ["Parts n/a"]),
-    (3, "Structural passes", ["reduce-complexity", "humanize", "plain-prose"]),
+    (3, "Structural passes", ["clean-change", "plain-prose"]),
     (4, "Evidence", ["Performance", "Correctness", "Tests", "Description",
                      "Design and scope"]),
     (5, "Verify", ["Re-checked at", "Challenger", "Conflicts", "Labels"]),

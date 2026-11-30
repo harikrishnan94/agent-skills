@@ -101,30 +101,34 @@ Record: Parts n/a, each with its reason, or "none".
 
 ### 3. Structural passes
 
-Run these three passes separately. When the host can dispatch subagents, each
-pass gets its own fresh one. Run them at the same time when the host allows
-more than one at once. The brief is the skill, the invocation below, the PR
-URL, and the base and head SHAs. It follows the ground rules above: read-only,
-no checkout, no branch in this tree. Leave out this review: the explanation,
-the findings, and the other passes' reports. A subagent that inherits this
-review's context is not independent; run that pass yourself.
+Run these two passes. Both follow the ground rules above: read-only, no
+checkout, no branch in this tree. Neither sees this review: leave out the
+explanation, the findings, and the other pass's report.
 
-The pass still runs when the host has no subagents, or a subagent cannot be
-started or returns nothing. Run it yourself.
+- `clean-change`, invoked as "report only", on the whole production diff
+  `<base sha>..<head sha>` and the PR description. Run it yourself, not in a
+  subagent, so that it can start its own: one fresh subagent per group of
+  related files, each judging its files with `reduce-complexity` and
+  `humanize`. Their briefs carry the intent record, the PR text and the
+  review threads, never this review's explanation or findings. It edits
+  nothing and returns one report.
+- `plain-prose` on the PR description and changelog entry. When the host can
+  dispatch subagents, it gets a fresh one, at the same time as
+  `clean-change` when the host allows. The brief is the skill, the
+  invocation, the PR URL, and the base and head SHAs. A subagent that
+  inherits this review's context is not independent; run that pass yourself.
 
-- `reduce-complexity`, invoked as "report only", on the whole production diff
-  `<base sha>..<head sha>` (not a checked-out branch, and not one subagent
-  per file).
-- `humanize` fix-mode checks on the PR's code comments and description, as a
-  report: list what it would change and edit nothing.
-- `plain-prose` on the PR description and changelog entry.
+A pass still runs when the host has no subagents, or a subagent cannot be
+started or returns nothing. Run it yourself; `clean-change` then judges its
+groups one after another.
 
 What holds becomes a Finding, in your own words. Drop what fails a check
 against the source, and pre-existing issues the PR does not touch. A pass's
 report is not itself a finding.
 
 Record: for each pass, `subagent;` or `inline: <reason>;`, then what it
-reported, what became a finding, and what you dropped and why.
+reported, what became a finding, and what you dropped and why. For
+`clean-change`, `subagent;` means its groups ran in their own subagents.
 
 ### 4. Evidence
 
@@ -228,8 +232,7 @@ Body: <text>
 - **2. Explain:** done
   - Parts n/a: <result>
 - **3. Structural passes:** done
-  - reduce-complexity: subagent; <result>
-  - humanize: subagent; <result>
+  - clean-change: subagent; <result>
   - plain-prose: subagent; <result>
 - **4. Evidence:** done
   - Performance: applied: <result>
