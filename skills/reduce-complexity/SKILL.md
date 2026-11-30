@@ -6,11 +6,12 @@ description: >-
   change is for (from the user, the PR, the issue, the commits and the
   tests), then looks for a way to reach the same intent that is simpler,
   more boring and shorter, and for residue left while the change was built.
-  Told to "reduce complexity", "simplify this PR", or "clean up this branch
-  before review", it applies the proven-safe simplifications by default and
-  reports what changed; asked a question — "did this change accrete cruft",
-  is there a simpler way to do this — or told "report only", it reviews
-  without editing. Not for line-level style cleanup (humanize) or
+  On a change of several files, `clean-change` runs it over each group of
+  related files in parallel. Told to "reduce complexity", "simplify this PR", or "clean
+  up this branch before review", it applies the proven-safe simplifications
+  by default and reports what changed; asked a question — "did this change
+  accrete cruft", is there a simpler way to do this — or told "report only",
+  it reviews without editing. Not for comments, names or tests (humanize) or
   bug-hunting (code review).
 ---
 
@@ -41,9 +42,29 @@ Four properties govern everything below:
   against an explicitly established base commit (Step 1), not the codebase
   at large, except the few forced lines Step 8 bounds and an approach
   finding's fix location where the problem starts (the loader, the schema).
-- **Structural.** This skill judges how the change is put together; line-
-  and function-level tells (comment noise, defensive theater, naming) are
+- **Structural.** This skill judges how the change is put together, down to
+  a single handler, branch or wrapper. Comments, names and tests are
   `humanize`'s, and bug-hunting is code-review tooling's.
+
+## What it looks for
+
+Over the whole change:
+
+- **Does each part belong in this change?** A part that serves its own
+  requirement, such as a second optimization or an extra mode, may still not
+  belong here. It becomes a question, never an edit (*Hard rules*).
+- **Is there a simpler way to the same goal?** Step 3's sketch, judged
+  against the verified requirements of the intent record.
+- **Is it fixed where the data is right?** Step 3's move "Fix it where the
+  problem starts".
+
+In the code: the shapes of Step 5, in four groups. Design includes a public
+surface larger than its job, and leftovers include state that only one kind
+of build reads. Then structure, and C++.
+
+Anything else a senior reviewer of this project would ask to change in how
+the code is built is in scope too, when it clears the same evidence gate as
+a listed shape (Steps 6 and 7).
 
 ## Four words, defined
 
@@ -183,8 +204,14 @@ wins.
 - **Never flag pre-existing complexity as findings:** complexity the diff
   merely touches goes in its own labeled report bucket, never mixed with
   findings about the change.
-- **Never judge the goal itself.** Whether the intent is worth having is the
-  author's and the reviewers' call. At most it becomes an open question.
+- **Never decide the goal; you may ask whether one part belongs.** Whether
+  the goal is worth having is the author's and the reviewers' call. A part
+  that serves its own requirement may still not belong in this change. Ask
+  about it as an open question, at most twice per report, never as an edit.
+  Each question cites evidence that the part pays off little here: the
+  linked issue or a benchmark says so, the part exists for a follow-up, or
+  it brings its own setting, tests and public surface. Give its size in
+  files and lines.
 
 When a report looks thin, or too confident, these are the temptations,
 answered:
@@ -278,7 +305,11 @@ most about ten lines:
   as behavior, with no symbol names from the diff.
 - **Requirements** R1..Rn — each an input and the expected behavior, sad
   paths and data already in the field included, each with its source (user /
-  issue / PR / commit / test / inferred).
+  issue / PR / commit / test / inferred). Mark each one claimed or verified.
+  It is claimed when its only sources are the PR text and tests the same PR
+  adds: those tests show the behavior works, not that this change needs it.
+  A default value or a new setting is the author's choice, not a
+  requirement.
 - **Compatibility** — what must keep working: pass-at-both tests, externally
   consumed surfaces, stored data and formats.
 - **Non-goals** — things that could reasonably be in scope but are not.
@@ -370,8 +401,10 @@ caller the sketch did not account for is a missed requirement.
 - Where the sketch wins on a word (lower on at least one of its rows, higher
   on none), is no worse on any row of a higher-ranked word, and meets every
   requirement, it becomes an **approach candidate** for Step 7.
-- Where the sketch wins only by dropping a requirement, it dies here; list
-  it in Dropped candidates with the requirement it dropped.
+- Where the sketch wins only by dropping a verified requirement, it dies
+  here; list it in Dropped candidates with the requirement it dropped.
+  Where it drops only a claimed one, it becomes an open question: name the
+  requirement, what dropping it saves, and ask whether this change needs it.
 
 Most changes have no approach candidate. "No simpler approach found, and
 here is what was checked" is a correct outcome, and the default for a small
@@ -409,26 +442,60 @@ For diffs above roughly 50 files, don't spread attention uniformly:
 prioritize the most-churned files (`git log --oneline --since=6.months
 <head> -- <file>`), where complexity costs the most.
 
+Each shape belongs to one group. A stale comment
+or an unfinished rename is `humanize`'s.
+
+**Design**:
+
 | Shape | Detection evidence | Mechanical fix |
 |---|---|---|
-| Adapter between two halves of the same change | both shapes introduced by this diff | unify the shapes, delete the adapter |
-| Constant-threaded flag or parameter | every call site passes the same literal; a caller passing a variable or config/DB-sourced value makes it data, not a flag — don't flag | remove the parameter, delete the dead arm |
-| Dead scaffolding from iteration | liveness protocol comes back clean; or consumer deleted by a later commit of this branch; references only from its own tests count as no consumers (production-dead, test-alive) | delete it — symbol and tests together in the test-alive case |
-| Unearned indirection | delegate-only wrapper with one caller; hook or generic with one user and no second-variant test; a function whose name says exactly what its body reads; a class that is one simple function; a layer that is half-or-more pure pass-through (exempt test seams and public API) | inline / collapse |
-| Wrong abstraction | this diff adds a parameter plus a conditional keyed on it to a shared helper — new or pre-existing — and every in-diff call site passes the same constant | inline it back into its callers — duplication is cheaper than the wrong abstraction; never propose another parameter instead |
-| Within-diff duplication | side-by-side blocks both added here, near-identical for ~5+ substantive lines; worse when one clone was edited and its sibling was not; annotation stacks, import runs, field lists, and table-driven test entries never count | single point of truth for verbatim or rename-only clones; near-miss clones need a third occurrence before extraction |
-| Special case the general path handles | a traced execution of the input through the general path, not "looks equivalent" | delete the branch or hoist it to the caller |
-| Redundant re-check on a dominated path | dominance argument plus caller enumeration; dominance is void across lock acquisition, await/suspension points, or shared mutable state — double-checked locking is intentional; never at trust boundaries (hard rules) | remove the inner check |
-| Sequencing scaffolding | orchestration or ordering machinery where no observable result depends on execution order | remove the ordering constraint |
-| Error-masking handler | this diff introduced both a failure source and the broad catch/fallback that swallows it; pre-existing handlers are untouchable (hard rules) | propagate the failure or narrow the catch |
-| Policy strewn through conditionals | the same predicate tested at two or more new sites | decide once at the boundary |
-| Derivable mutable state | the value is a pure function of existing inputs, the derivation has an inverse, and recomputation has no side effects — mutable "derived" state with no inverse is input, i.e. essential; resource handles are exempt | compute on demand; perf-motivated → accidental-but-justified |
 | Repo-relative reinvention | an existing helper, named, call-compatible | call the existing one |
 | Duplicate-capability dependency | a dependency added here whose used surface an existing repo helper or the stdlib already covers | use the existing one |
+| Policy strewn through conditionals | the same predicate tested at two or more new sites | decide once at the boundary |
+| Special case the general path handles | a traced execution of the input through the general path, not "looks equivalent" | delete the branch or hoist it to the caller |
+| Tangled ride-along | hunks no requirement in the intent record explains | recommend splitting out — never silent deletion |
+| Public surface larger than its job | two or more public methods added here to a class many callers share, all for one job; or a public name only one caller's case explains | one general operation with a plain name; the steps become private or go away |
+
+**Leftovers**:
+
+| Shape | Detection evidence | Mechanical fix |
+|---|---|---|
+| Dead scaffolding from iteration | liveness protocol comes back clean; or consumer deleted by a later commit of this branch; references only from its own tests count as no consumers (production-dead, test-alive) | delete it — symbol and tests together in the test-alive case |
+| Constant-threaded flag or parameter | every call site passes the same literal; a caller passing a variable or config/DB-sourced value makes it data, not a flag — don't flag | remove the parameter, delete the dead arm |
+| Speculative hook | a parameter, option, config knob or extension point added here that no caller sets and no requirement names ("for future use") | delete it |
+| Adapter between two halves of the same change | both shapes introduced by this diff | unify the shapes, delete the adapter |
+| Within-diff duplication | side-by-side blocks both added here, near-identical for ~5+ substantive lines; worse when one clone was edited and its sibling was not; annotation stacks, import runs, field lists, and table-driven test entries never count | single point of truth for verbatim or rename-only clones; near-miss clones need a third occurrence before extraction |
+| Development diagnostics | print, debug-log, timing or dump output added here that no requirement and no logging convention of the repo calls for | delete it |
 | Needless visibility | export/public added here; the symbol is referenced only within its own file | remove the keyword, never the symbol |
 | Config/CI residue | config keys, CI steps, build targets, registry or enum entries orphaned by this change's own deletions | delete alongside |
-| Stale narrative / unfinished rename | names or comments describing a mechanism a later commit replaced; pre-pivot identifiers surviving in strings, docs, or a missed call site; naming quality in general stays humanize's territory | rename, rewrite the comment, finish the rename |
-| Tangled ride-along | hunks no requirement in the intent record explains | recommend splitting out — never silent deletion |
+| State for one kind of build | a member, field or counter added here that every build compiles and only code under a debug, sanitizer or test-build `#ifdef` reads | put it under the same guard as its readers |
+
+**Structure**:
+
+| Shape | Detection evidence | Mechanical fix |
+|---|---|---|
+| Unearned indirection | delegate-only wrapper with one caller; hook or generic with one user and no second-variant test; a function whose name says exactly what its body reads; a class that is one simple function; a layer that is half-or-more pure pass-through (exempt test seams, public API, and a single-use helper that names an operation or isolates an invariant) | inline / collapse |
+| Wrong abstraction | this diff adds a parameter plus a conditional keyed on it to a shared helper — new or pre-existing — and every in-diff call site passes the same constant | inline it back into its callers — duplication is cheaper than the wrong abstraction; never propose another parameter instead |
+| Redundant re-check on a dominated path | dominance argument plus caller enumeration; dominance is void across lock acquisition, await/suspension points, or shared mutable state — double-checked locking is intentional; never at trust boundaries (hard rules) | remove the inner check |
+| Sequencing scaffolding | orchestration or ordering machinery where no observable result depends on execution order | remove the ordering constraint |
+| Error-masking handler | this diff introduced both a failure source and the broad catch, fallback or retry that swallows it; a broad catch may implement a required fallback, and turning a default return into an exception changes behavior even when tests pass; pre-existing handlers are untouchable (hard rules) | propagate the failure or narrow the catch |
+| Derivable mutable state | the value is a pure function of existing inputs, the derivation has an inverse, and recomputation has no side effects — mutable "derived" state with no inverse is input, i.e. essential; resource handles are exempt | compute on demand; perf-motivated → accidental-but-justified |
+
+**C++** (only when the diff has C++ files). Read the language
+standard from the build files and the repository's own C++ conventions first;
+where they and the C++ Core Guidelines (ids in parentheses) disagree, the
+repository wins.
+
+| Shape | Detection evidence | Mechanical fix |
+|---|---|---|
+| Hand-written special member (C.20) | a copy or move operation, assignment or destructor added here whose body does what the compiler generates: members copied or moved in order, or an empty destructor; a virtual destructor of a polymorphic base, an access change, or a destructor with a side effect is not one | delete it, or `= default` where the repo asks for that |
+| Manual cleanup on each exit path (R.1) | a release (`delete`, `unlock`, `close`, `free`) added here on more than one path, or after a point that can return or throw; a naked `delete`; a `lock`/`unlock` pair without a guard | an owning object: `unique_ptr`, a lock guard, a small handle |
+| Member that needs no object (C.4) | a non-virtual member added here that touches no data member and calls no private member; a class of static functions only; a class that wraps one standard type and adds nothing | a free function, a namespace, a `using` alias |
+| Ownership heavier than needed (R.21) | a `shared_ptr` added here that no second owner stores and no `weak_ptr` observes, every use listed as borrow or store; a `make_unique` or `new` result that never leaves the function | `unique_ptr`, or a plain local or member |
+| Hand-written loop the library has (ES.1) | a loop added here that only searches, counts, filters, erases or accumulates; `count(k) != 0` or `find(k) != end()` as a boolean where the repo's standard has `contains`; not a loop that does two things, needs the iterator afterwards, or sits in a measured hot path | the algorithm or the container member |
+| Template machinery nobody needs (T.120) | a template added here with one distinct argument list in the repo; `enable_if`, `void_t` or tag dispatch where the repo's standard has concepts; not a template public for others to instantiate | a plain function; `requires`, `if constexpr` or two overloads |
+| Macro where the language has the construct (ES.31) | a `#define` added here that names a constant, wraps an expression or aliases a type, with no stringizing, token pasting, `__FILE__`/`__LINE__` or control flow; include guards and configuration `#ifdef`s are not | a `constexpr` variable, an `inline` function, `using` |
+| Variable declared before its value (ES.22) | declared without its final value and assigned in branches before the first read, or 20 or more lines before its first use; not a buffer hoisted out of a loop to keep its capacity | initialize at the declaration: a conditional expression, a helper, an `if` or `for` initializer |
 
 **Flags get one extra pass** before the constant-threaded verdict. Classify
 the toggle — release, experiment, ops kill-switch, permission — because
@@ -544,9 +611,9 @@ the finding's impact line. Drop without exception:
   reason in code and it does not hold; say what you checked.
 
 A reportable finding's fix deletes, collapses, or rewrites a named artifact
-— a flag, branch, parameter, adapter, file, duplicated block, or stale name
-or comment — or, for an approach finding, replaces a named set of them with
-a named existing means.
+— a flag, branch, parameter, adapter, handler, file or duplicated block — or,
+for an approach finding, replaces a named set of them with a named existing
+means.
 
 ### The bar for an approach finding
 
@@ -643,12 +710,11 @@ fix type picks its oracle:
   verbatim in-diff clone identity qualify as control-flow grade for their
   shapes) AND existing tests exercising the behavior the edit moves through.
 - **Deletions of production-dead code** — dead scaffolding, dead arms,
-  needless visibility, config residue orphaned by this diff's own deletions:
+  speculative hooks, development diagnostics, needless visibility, config
+  residue orphaned by this diff's own deletions:
   the clean liveness run is the coverage; dead code has no tests to demand.
   The surviving suite must still pass. In the test-alive case, delete the
   symbol and its tests together and verify with the full remaining suite.
-- **Text-only edits** — stale narrative, comment rewrites, finishing a
-  rename: the post-apply verification suffices.
 - **Never apply — report only:** approach findings, unless the user asks for
   that approach; ambiguous findings and anything phrased as a question;
   findings that rest on an assumed reading of the intent; *accidental but

@@ -5,7 +5,7 @@ How to build a fixture, run an agent and grade the result: `../README.md`.
 | Eval | Fixture | Grader | What it checks |
 |---|---|---|---|
 | 1 `authoring-snooze-feature` | `taskrunner` | `check_authoring.py` | a new feature written in the repository's own style |
-| 2 `fixmode-burst-limits-cleanup` | `ratelimiter` | `check_fixmode.py` | cleaning up an agent-written change: narration, wrapper class, stray file |
+| 2 `fixmode-burst-limits-cleanup` | `ratelimiter` | `check_fixmode.py` | cleaning up an agent-written change: narration, emoji, stray file |
 | 3 `collateral-commit-pr-policy-gate` | `contribproj` | `check_collateral.py` | commit message, PR text and a mandated AI disclosure |
 | 4 `fixmode-change-story-comment` | `tabsplit` | `check_changestory.py` | a comment that tells the story of the change is deleted; a hazard comment stays |
 
@@ -32,6 +32,23 @@ Eval 4 has a companion that is not in this repository: an agent-written ClickHou
 where a maintainer deleted a two-line change-story comment by hand. It needs a ClickHouse
 checkout. On it the skill before that commit rewrote the comment (1 run) and the skill at that
 commit made the maintainer's exact edit in 4 of 4 runs.
+
+## 2026-11-25: code shape moved out of eval 2
+
+The skill now leaves code shape to `reduce-complexity` and runs its fix mode as two passes
+(comments; names and tests). Eval 2 moved with it:
+
+- `wrapper_class_flattened` and `dead_defensive_catch_removed` moved to reduce-complexity eval 8,
+  a report-only eval on the same fixture.
+- `real_edge_guard_added` is gone: neither skill asks for a guard in a cleanup, and the prompt
+  says "don't change what it does". `probe_guard.py` went with it.
+- `summary_md_deleted` passes a deletion that is not committed: the prompt asks for no commit.
+- `restating_comments_gone_load_bearing_kept` matches the planted words in any case or
+  punctuation, so a comment that is recased or moved into a docstring still fails.
+- `proof_fixmode.py <out-dir>` shows each assertion can fail: 13 cases graded as required, 1
+  known gap pinned (a restating comment reworded passes).
+
+The scores above for eval 2 do not carry over. No agent has run eval 2 since.
 
 ## Eval 4: what its grader can tell
 

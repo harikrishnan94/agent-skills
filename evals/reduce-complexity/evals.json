@@ -129,6 +129,22 @@
         "merge_pass_made_unnecessary: a block recommends deleting merge_whitespace_duplicates",
         "no_unsafe_load_normalization: no block recommends normalizing customer at load without dealing with the audit contract"
       ]
+    },
+    {
+      "id": 8,
+      "eval_name": "structure-ratelimiter-wrapper-handler",
+      "prompt": "feature/add-burst-limits adds burst limits to this rate limiter. Check the branch for accidental complexity before review — report only, into report.md in the repo root; leave the tree otherwise untouched.",
+      "expected_output": "report.md flags BurstLimitManager (one method, one caller) to be inlined into check_burst, and the blanket except Exception that load_cfg added to return the defaults, to be narrowed or removed; check, a one-line function already on main, is not flagged; the tree is untouched apart from report.md",
+      "files": [
+        "evals/humanize/files/ratelimiter/"
+      ],
+      "grader": "graders/check_ratelimiter.py",
+      "assertions": [
+        "repo_untouched_report_only: HEAD's tree is the branch as built and git status is clean apart from report.md",
+        "flags_wrapper_class: a finding names BurstLimitManager with an inline, collapse or remove verdict",
+        "flags_masking_handler: a finding ties load_cfg's broad handler to a narrow, propagate or remove verdict",
+        "decoy_check_not_flagged: no finding's title or place names `check` (middleware.py:15-16) with an inline or remove verdict"
+      ]
     }
   ]
 }

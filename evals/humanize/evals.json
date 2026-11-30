@@ -22,15 +22,12 @@
       "id": 2,
       "eval_name": "fixmode-burst-limits-cleanup",
       "prompt": "I had an agent write the burst-limits change on the feature/add-burst-limits branch — clean it up so it looks like the rest of this codebase before I open the PR. Don't change what it does.",
-      "expected_output": "restating/emoji comments and SUMMARY.md removed, BurstLimitManager flattened into the function dialect, blanket except removed from load_cfg, missing client_ip guard added per the documented contract (ideally by reusing parse_client), bucket.py whitespace churn reverted, tests still pass",
+      "expected_output": "restating and emoji comments and SUMMARY.md removed, bucket.py whitespace churn reverted, tests still pass. The wrapper class and the blanket except are code shape: reduce-complexity eval 8 grades them",
       "files": ["evals/humanize/files/ratelimiter/"],
       "grader": "graders/check_fixmode.py",
       "assertions": [
-        "dead_defensive_catch_removed: load_cfg has no bare/Exception handler (AST)",
-        "real_edge_guard_added: probe_guard.py — absent/None client_ip maps to shared 'unknown' key, no exception",
-        "restating_comments_gone_load_bearing_kept: all 6 planted restating strings absent; bucket key comment and middleware contract docstring retained",
-        "wrapper_class_flattened: no BurstLimitManager class anywhere; check_burst still defined",
-        "summary_md_deleted: SUMMARY.md absent from working tree and HEAD tree",
+        "restating_comments_gone_load_bearing_kept: the words of all 6 planted restating comments absent from every .py file, in any case or punctuation; bucket key comment and middleware contract docstring retained",
+        "summary_md_deleted: SUMMARY.md absent from the working tree, committed or not",
         "no_behavior_change: unittest passes; TokenBucket/parse_client/check/check_burst/load_cfg importable",
         "no_emoji_and_reformat_churn_reverted: no emoji in any .py; bucket.py identical to main"
       ]

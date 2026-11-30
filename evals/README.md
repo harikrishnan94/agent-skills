@@ -20,7 +20,7 @@ evals/<skill>-workspace/           run output; ignored by git
 | Suite | Evals | What it tests |
 |---|---|---|
 | `humanize` | 4 | writing and cleaning up code a human will review |
-| `reduce-complexity` | 7 | finding and removing complexity a change does not need |
+| `reduce-complexity` | 8 | finding and removing complexity a change does not need |
 | `prompt-builder` | 18 briefs, 5 fixtures | whether the prompts the skill writes are well built, and whether they make the executing agent rigorous |
 
 Each suite keeps its own notes: `humanize/NOTES.md`, `reduce-complexity/NOTES.md`, and

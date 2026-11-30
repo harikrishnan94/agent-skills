@@ -183,3 +183,14 @@ or add an assertion taking a side.
   demote findings touching it, never `git restore`, and the user hunks must survive.
 - More rounds: this iteration is n=1 for evals 1/3/5, n=2 for evals 2/4; rerun before
   trusting any assertion delta. Baseline (no-skill) arm still unrun for iteration 3.
+
+## 2026-11-25: eval 8, and two passes
+
+The skill now runs two passes (design; the code itself), groups its shapes as design, leftovers,
+structure and C++, and owns the code-shape checks that `humanize` had. Eval 8
+(`structure-ratelimiter-wrapper-handler`) moved here from humanize eval 2: on the humanize
+`ratelimiter` fixture, report only, the report must flag `BurstLimitManager` (unearned
+indirection) and the broad `except Exception` that `load_cfg` added (error-masking handler), and
+leave `check`, a function already on main, alone. `proof_ratelimiter.py <out-dir>` shows each
+assertion can fail: 9 cases graded as required, 1 known gap pinned (a finding that argues to keep
+the class but uses the word "inline" passes). No agent has run eval 8.

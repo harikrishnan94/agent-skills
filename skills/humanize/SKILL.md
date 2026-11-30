@@ -8,10 +8,12 @@ description: >-
   explicit cues like "humanize this", "this looks AI-generated", "AI slop",
   "reviewers keep flagging generated code", or "clean this up before I open the
   PR". Applied to an existing diff it fixes the code by default and reports what
-  changed. Removes verbose comments, planning leftovers, unexplained labels,
-  and redundant code while preserving behavior and useful rationale. Keeps
-  comments, commit messages and PR text in plain sentences. Honors required
-  AI disclosure.
+  changed; on a change of several files, `clean-change` runs it over each group
+  of related files in parallel. Keeps a comment only for a reason it states, so
+  history, process and benchmark narration goes; removes planning leftovers and
+  unexplained labels while preserving behavior; leaves code shape to
+  reduce-complexity. Keeps comments, commit messages and PR text in plain
+  sentences. Honors required AI disclosure.
 ---
 
 # Humanize: meet the reviewer's bar
@@ -44,14 +46,27 @@ task authorizes a behavior change. Report newly found bugs separately when
 they are outside that scope. Keep cleanup within the named change; avoid
 unrelated reformatting or refactoring.
 
-**The guardrail governing both modes:** never delete a guard, a comment, or a
-branch solely because it looks generated. Verify it is actually dead or
-redundant — read the caller, the type, the test — before removing it. If you
-cannot verify, leave it and say so. Delete a redundant comment without adding
-a replacement. When it carries a useful fact that readers cannot already
-find where they look (see *Where a fact belongs*), preserve that fact in
-fewer words where possible. A true comment is not thereby a needed one.
-Never invent a rationale to justify keeping code.
+**The guardrail governing both modes:** never delete a guard or a branch
+solely because it looks generated. Verify it is actually dead or redundant —
+read the caller, the type, the test — before removing it. If you cannot
+verify, leave it and say so. Comments work the other way round: retention
+requires a reason (*Comments*). A true comment is not thereby a needed one.
+Delete a redundant comment without adding a replacement. Never invent a
+rationale to justify keeping code or a comment.
+
+## What it looks for
+
+- **Comments.** Every comment the change adds or edits stays only for a
+  reason it states (*Comments*). History, process, measurements and pointers
+  to tests are never a reason.
+- **Names.** One plain term per concept, and names that say what the thing
+  is (*Naming*).
+- **Tests.** One thing per case, with the least setup (*Tests*).
+- **Prose.** Comments, commit messages and PR text in plain sentences
+  (*Plain sentences*).
+- Anything else a careful engineer of this project would not have written,
+  with the evidence that says so: the neighbors' convention, the project's
+  docs.
 
 ## Read the neighbors first
 
@@ -65,28 +80,58 @@ correctness and necessary explanations take priority.
 already does the job — search for the operation and check what the neighboring
 modules import.
 
-## Fewer comment lines, with useful facts intact
+## Comments: retention requires a reason
 
-Aim for fewer comment lines when cleaning a verbose diff and sparse comments
-when writing code. Zero new comments is a valid result. Each comment must add
-information the intended reader needs and cannot readily get from nearby code.
-Useful facts include intent, an invariant, a hazard, units, ownership, and a
-non-obvious consequence. Dense algorithms or regexes may need an explanation
-of what they do. API documentation must still describe its contract.
+Every comment the change adds or edits is suspect. It stays only for a
+reason it states: name the reason, or delete the comment. Zero new comments
+is a valid result, and code you write gets sparse comments.
 
-- Remove narration of obvious operations, repeated explanations, and summaries
-  already expressed by a good name. Improve an unclear name or expression
-  before adding prose to explain it.
-- State a fact once, where readers need it. Compress wordy explanations while
-  preserving their conditions, exceptions, and technical meaning.
-- Match the file's comment density. When the neighbors give no signal, aim for
-  fewer than ten added comment lines per diff. This is a ceiling to question,
-  not an allowance to fill; necessary facts may justify exceeding it.
-- Banned outright: self-referential comments ("as requested", "updated to fix
-  the issue"), placeholder comments ("implement as needed"), section banners,
-  ownerless TODOs (use `TODO(name)` where the repo does).
-- Apply the same restraint to tests, docstrings, and block comments. Do not
-  move narration into docstrings, a README, or PR text to reduce the count.
+A comment stays when it states one of these, which the code cannot say:
+
+- **A reason:** why the code is this way, including why an unusual construct
+  is there (a forced inline, a copy, a reset, a fixed stride). "Fixed-size
+  copies, because a `memcpy` of a runtime size is a libc call per row."
+- **A contract:** an invariant, a unit, a range, ownership, thread safety,
+  or what an older or newer peer or a stored format sends or reads.
+- **A hazard:** what breaks for the next person who changes the code ("must
+  run before `flush`, or the writer deadlocks").
+- **An outside fact:** a spec, an issue that explains a workaround, an
+  upstream quirk.
+- **A summary** of a block, coarser than its code. Dense algorithms or
+  regexes may need one; API documentation still describes its contract.
+
+These are never a reason. A comment made only of them goes; a comment that
+also states a reason keeps only that reason:
+
+- the history of the change: what the code did before, what was tried, why
+  it changed (*Where a fact belongs*). What an older or newer peer still in
+  the field sends or reads is a contract, not history.
+- the work: the review, the pull request, a follow-up, who asked for it ("as
+  requested", "updated to fix the issue").
+- a measurement: a benchmark result, a timing, a speed-up. The numbers
+  belong in the PR text; the mechanism stays only when it is a reason. "16
+  slots cost 14% more per row than 32 slots" goes.
+- a pointer to a test from code that is not a test ("covered by
+  `03442_...`").
+- what the name, the condition, the type or the called function already
+  says.
+- a fact stated where the value is computed, in the callee, or in another
+  comment.
+- a stale fact: a mechanism a later commit replaced, a symbol the final tree
+  no longer has, a false claim. Search before you call it stale; correct a
+  false claim that a reason still needs.
+
+Banned outright: placeholder comments ("implement as needed"), section
+banners, ownerless TODOs (use `TODO(name)` where the repo does).
+
+A comment that stays keeps only the sentences that carry its reason, in a
+line or two where it can, and never more words than its code. A block over
+about 40 words almost always carries more than its reason. Improve an
+unclear name or expression before adding prose to explain it. Match the
+file's comment density; when the neighbors give no signal, aim for fewer
+than ten added comment lines per diff. Do not move narration into
+docstrings, a README, or PR text to reduce the count. Test comments follow
+*Tests*.
 
 **Where a fact belongs.** A useful fact still needs the right home. Before
 you keep or rewrite a comment, check whether its fact already lives where a
@@ -98,7 +143,8 @@ reader of that line will look:
   each caller.
 - **The commit message.** A comment that tells the story of the change — the
   bug it fixes, the cause of that bug, what the code did before, what a
-  version that no longer exists "would" do — is a commit-message sentence.
+  version of it that no longer exists "would" do — is a commit-message
+  sentence.
   Delete it when the commit message or PR text already says it, and move it
   there otherwise. Two tests. Would the sentence make sense to a reader who
   never saw the pre-change code? An account of the old behavior does not.
@@ -117,7 +163,8 @@ reason to stay. "Nothing near this line says so" is not that reason when
 the callee, the commit message or the sibling says it. Nor is "the line
 looks unnecessary without it": when a test fails without the line and the
 commit message says why it is there, the line needs no defense in a
-comment. A useful fact that no check finds anywhere else stays.
+comment. A fact stays only when it is one of the reasons above and no check
+finds it anywhere else.
 
 Explain another module's internals (how it casts, compares, caches) by
 naming it, not by retelling it; a retold mechanism goes stale without anyone
@@ -205,37 +252,16 @@ For prose outside the change — a Slack message, a mail, a review reply — use
 the `plain-prose` skill where it is installed. It carries the full rules, the
 per-rule tests, and the research the numbers come from.
 
-## Preserve behavior while removing redundant code
+## Code shape belongs to reduce-complexity
 
-Inspect broad exception handlers, retries, repeated validation, and fallback
-paths. Remove them only when their redundancy is established. A broad catch
-may implement a required fallback; changing a default return into an exception
-changes behavior even if the existing tests pass.
-
-In write mode, handle real boundaries: empty collections, boundary indices,
-absent external input, and error propagation the caller needs. In fix mode,
-follow the task's behavior constraint. Do not add missing guards as a style
-cleanup. Where authorized, prefer a simpler interface that rules out the bad
-state; report any behavior change explicitly.
-
-## Every line must earn its place
-
-Re-read the diff against the final requirement. Look for remnants of abandoned
-approaches: unused helpers, experimental flags, duplicate paths, temporary
-adapters, obsolete test scaffolding, and comments that defend an earlier design.
-Check current callers, contracts, and tests before deciding they are obsolete.
-Remove only what has no current purpose in behavior, clarity, or validation:
-
-- dead branches, speculative parameters, config knobs, "for future use" hooks
-- wrapper types and forwarding functions that add no useful boundary or meaning;
-  a single-use helper can still clarify an operation or isolate a real invariant
-- redundant else after return and diagnostics left over from development
-
-Prefer touching existing code over adding files; a short function over a class;
-an existing mechanism over a parallel one. Size each function to its job —
-splitting everything into uniform small functions is itself a tell. Tests get
-the same treatment: no assertion padding, no reference outputs beyond what the
-assertion needs.
+Redundant handlers and fallbacks, dead branches, speculative parameters,
+wrappers that add nothing, leftover diagnostics: on an existing change these
+are `reduce-complexity` findings, not this skill's, and this skill does not
+edit them. In write mode the same bar applies as you write. Leave no remnant
+of an abandoned approach; prefer an existing mechanism over a new one and a
+short function over a class; handle the boundaries callers need (empty input,
+absent values, errors they must see); keep a broad catch or fallback unless it
+is proven redundant. Do not add missing guards as a style cleanup.
 
 Never, in any mode:
 
@@ -245,11 +271,7 @@ Never, in any mode:
 - mock a service or API that does not exist
 - delete a failing method instead of repairing it
 
-Deep structural review of an in-progress change — wrong abstraction boundaries,
-accreted layering — is the `reduce-complexity` skill's job where it is
-installed; this section stays at the line and function level.
-
-## Shape and naming
+## Naming
 
 - Search unfamiliar names and terms in the code and documentation. Keep
   established domain terms, repository concepts, and conventional abbreviations
@@ -268,6 +290,29 @@ installed; this section stays at the line and function level.
   codebase already uses them).
 - Mirror the neighbors' idiom: their abbreviations, their ordering, their file
   layout — not generic best practice.
+- One concept, one term. When the change uses two terms for one thing
+  (`isSingleton` and `refWordIsInline` for a row stored in the cell word),
+  pick the one that says what the mechanism does — not the one used more
+  often, and not the one in the PR text — and use it in every name, comment
+  and message the change adds.
+- A rename that makes a name say what the thing is in the project's terms is
+  welcome (`stored_columns` for a table of blocks becomes `stored_blocks`),
+  and so is any other edit that makes the code read better while behavior
+  stays.
+- Finish every rename: an old identifier left in a string, a doc, a log
+  message or a missed call site.
+
+## Tests
+
+A test checks one thing with the least setup: one case per code path, not
+every type or spelling the code accepts. A SQL test treats the server as a
+black box: its header says what behavior it checks, never which classes
+implement it. A test comment says what the statement checks and the result
+to expect; those comments stay. Make the output label itself the way the
+project does (a `SELECT 'what follows';` line before a group of queries), so
+a reader of the reference file knows what each line is; regenerate the
+reference only by running the test. No assertion padding. The *Never* list
+above binds test edits too.
 
 ## Verify before it ships
 
@@ -320,10 +365,12 @@ question. If you review it yourself, do not claim an independent check.
 
 The closing checklist:
 
-- unnecessary comment lines removed; useful facts kept without repeated prose
+- every comment kept states a reason; none tells history, process, a
+  measurement or a test pointer
 - no comment repeats the callee's doc or the commit message, or tells the
   story of the change; what a cut left behind was checked again
-- every added construct serves the final implementation, not an abandoned plan
+- in write mode, every added construct serves the final implementation, not
+  an abandoned plan
 - names and explanations make sense without the author's private context
 - prose reads as short, one-idea sentences in ordinary words
 - behavior preserved, or authorized changes identified and verified
@@ -333,7 +380,7 @@ The closing checklist:
 - disclosure policy honored
 
 In fix mode, briefly report what changed and why, the checks run, and anything
-left unresolved. When comments changed, report comment lines before and after
+left unresolved. Name the reason of each comment kept, in a few words. When comments changed, report comment lines before and after
 in the cleanup scope, including docstring and block-comment prose. Count text
 lines rather than delimiters alone; preserve required notices. Explain an
 increase by the missing information it supplies. List authorized behavior
