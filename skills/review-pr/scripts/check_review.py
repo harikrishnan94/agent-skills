@@ -22,6 +22,10 @@ EVENTS = ("APPROVE", "COMMENT", "REQUEST_CHANGES")
 # GitHub rejects approving or requesting changes on your own PR.
 SELF_AUTHOR = "harikrishnan94"
 GREETING_RE = re.compile(r"^\s*(?:thanks|thank you|hi|hello|hey)\b", re.I)
+# A Body that points at the inline comments: "few comments inline", "details in line".
+INLINE_POINTER_RE = re.compile(r"\binline\b|\b(?:comments?|details?)\s+in[- ]lines?\b", re.I)
+# The kind the Author entry of step 1 starts with. Only `external` is greeted.
+AUTHOR_RE = re.compile(r"^(Hari|internal|external|bot)\b", re.I)
 
 SECTIONS = ["What it does", "Findings", "Not raising", "Draft review", "Review record"]
 
@@ -219,7 +223,7 @@ def check_list_section(name, lines, problems, findings=False):
             problems.append(f"line {no}: a finding must say 'Evidence:' and what you checked")
 
 
-def check_draft(heading, lines, verdict, problems, own_pr=False):
+def check_draft(heading, lines, verdict, problems, own_pr=False, greeted=True):
     m = DRAFT_HEADING_RE.match(heading)
     event = m.group("event").strip() if m else None
     if event not in EVENTS:
@@ -248,10 +252,19 @@ def check_draft(heading, lines, verdict, problems, own_pr=False):
         later = [i for i in items if i > body_at]
         stop = later[0] if later else len(lines)
         rest = lines[body_at][1][len("Body:"):]
+        body = [rest] + [raw for _, raw, fenced in lines[body_at + 1:stop] if not fenced]
         if not has_text(rest, lines[body_at + 1:stop]):
-            problems.append("Draft review: the Body has no text")
-        elif own_pr and GREETING_RE.match(rest):
-            problems.append("Draft review: an own PR's Body is the decision, with no greeting or thanks")
+            problems.append("Draft review: the Body has no text; write 'Body: none' for an empty one")
+        if any(INLINE_POINTER_RE.search(raw) for raw in body):
+            problems.append(
+                "Draft review: the Body says only what no inline comment says, "
+                "so it does not mention the inline comments"
+            )
+        if not greeted and GREETING_RE.match(rest):
+            problems.append(
+                "Draft review: only an external author is thanked; for Hari, an "
+                "internal author or a bot the Body has no greeting or thanks"
+            )
     for k, i in enumerate(items):
         no, raw, _ = lines[i]
         if not COMMENT_ANCHOR_RE.match(raw):
@@ -341,6 +354,11 @@ def check_record(lines, problems):
                     f"line {sub['no']}: '{item}' must start with 'subagent;' or "
                     "'inline: <reason>;' and then what the pass reported"
                 )
+            elif item == "Author" and not AUTHOR_RE.match(text):
+                problems.append(
+                    f"line {sub['no']}: 'Author' must start with 'Hari', 'internal', "
+                    "'external' or 'bot'"
+                )
             elif item == "Re-checked at" and not SHA_RE.search(text):
                 problems.append(f"line {sub['no']}: 'Re-checked at' must give a SHA (7-40 hex characters)")
             elif re.match(r"^n/a\b(?!:\s*\S)", text):
@@ -358,6 +376,17 @@ def check_record(lines, problems):
     return not_done
 
 
+def recorded_author_kind(sections):
+    """The kind the Review record gives for the author, lowercased, or None."""
+    for name, _, body in sections:
+        if section_key(name) == "Review record":
+            entries, _ = parse_record(body)
+            author = entries.get(1, {}).get("subs", {}).get("author")
+            m = AUTHOR_RE.match(author["text"]) if author else None
+            return m.group(1).lower() if m else None
+    return None
+
+
 def check(text):
     """Return a list of problems; an empty list means the package conforms."""
     problems = []
@@ -366,6 +395,8 @@ def check(text):
     header = check_header(pre, problems)
     verdict, first_answer, author = header if header else (None, "", None)
     own_pr = bool(author) and author.lower() == SELF_AUTHOR
+    # An unrecognized Author entry is reported by check_record, not here.
+    greeted = not own_pr and recorded_author_kind(sections) in ("external", None)
 
     keys = [section_key(name) for name, _, _ in sections]
     for key in SECTIONS:
@@ -389,7 +420,7 @@ def check(text):
         elif key == "Not raising":
             check_list_section("Not raising", body, problems)
         elif key == "Draft review":
-            check_draft(name, body, verdict, problems, own_pr)
+            check_draft(name, body, verdict, problems, own_pr, greeted)
         elif key == "Review record":
             not_done = check_record(body, problems)
 

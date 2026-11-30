@@ -22,7 +22,7 @@
 
 - `groeneai` is an AI agent account and takes instructions in comments: "make
   it merge ready", "fix the CI issues".
-- `clickgapai` opens coverage-gap test PRs.
+- `clickgapai` opens coverage-gap test PRs. It is a bot too.
 - Most human authors are experienced contributors.
 
 ## Hari's recurring asks

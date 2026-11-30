@@ -46,13 +46,13 @@ Worked example: N = 8000, p = 1, so 8000 rounds and no copies.
 - `next()` after `is_last`: no caller does it.
 
 ### Draft review (event: REQUEST_CHANGES)
-Body: Thanks for the PR, @namtran1812! Requesting changes, details inline. Main blocker is `04102_hash_join_stress_test`.
+Body: Thanks for the PR, @namtran1812! Requesting changes.
 1. `tests/queries/0_stateless/04612_left_join_additional_filter_right_any_scatter.sql:45` `04102` still expects the re-probe, can we update it?
 2. `src/Interpreters/HashJoin/HashJoin.cpp:1383` could you post before/after on the issue's repro?
 
 ### Review record
 - **1. Gather:** done
-  - Author: human, @namtran1812
+  - Author: external, @namtran1812
   - Issues: #121165, #91664
   - CI caused by PR: `04102_hash_join_stress_test` in four jobs
   - Existing reviews: bots only, no blockers
@@ -78,7 +78,7 @@ Body: Thanks for the PR, @namtran1812! Requesting changes, details inline. Main 
   - Row: CI broken by the PR
 - **7. Draft:** done
   - Passes: hari-voice, plain-prose, humanize, comments.md
-  - Greeting: human
+  - Greeting: external
 
 Verification limits: traced the code at the pinned SHA, ran nothing.
 """
@@ -186,11 +186,12 @@ class CheckReviewTests(unittest.TestCase):
                 "(event: REQUEST_CHANGES)", "(event: APPROVE)", 1)
             self.assertEqual(check_review.check(text), [], verdict)
 
-    def own_pr(self, event="COMMENT", body="Requesting changes, details inline. Main blocker is `04102_hash_join_stress_test`."):
+    def own_pr(self, event="COMMENT", body="Requesting changes."):
         text = GOOD.replace("(#121209 by @namtran1812)", "(#121209 by @harikrishnan94)", 1)
         text = text.replace("(event: REQUEST_CHANGES)", f"(event: {event})", 1)
+        text = text.replace("  - Author: external, @namtran1812", "  - Author: Hari", 1)
         return text.replace(
-            "Body: Thanks for the PR, @namtran1812! Requesting changes, details inline. Main blocker is `04102_hash_join_stress_test`.",
+            "Body: Thanks for the PR, @namtran1812! Requesting changes.",
             f"Body: {body}", 1)
 
     def test_own_pr_is_reviewed_with_a_comment_event(self):
@@ -201,14 +202,41 @@ class CheckReviewTests(unittest.TestCase):
         self.assertProblem(check_review.check(request), "own PR needs event COMMENT")
 
     def test_own_pr_body_has_no_greeting(self):
-        for greeting in ("Thanks for the PR! Requesting changes, details inline.",
-                         "Thank you, requesting changes, details inline.",
-                         "Hi, requesting changes, details inline."):
+        for greeting in ("Thanks for the PR! Requesting changes.",
+                         "Thank you, requesting changes.",
+                         "Hi, requesting changes."):
             self.assertProblem(check_review.check(self.own_pr(body=greeting)), "no greeting")
         self.assertEqual(check_review.check(self.own_pr(body="LGTM.")), [])
 
-    def test_other_authors_may_still_be_greeted(self):
+    def test_only_an_external_author_is_greeted(self):
         self.assertEqual(check_review.check(GOOD), [])
+        for kind in ("internal, @namtran1812", "bot, @groeneai", "Bot: @clickgapai"):
+            text = GOOD.replace("  - Author: external, @namtran1812", f"  - Author: {kind}", 1)
+            self.assertProblem(check_review.check(text), "no greeting")
+            plain = text.replace("Body: Thanks for the PR, @namtran1812! Requesting", "Body: Requesting", 1)
+            self.assertEqual(check_review.check(plain), [], kind)
+
+    def test_body_does_not_mention_the_inline_comments(self):
+        for body in ("Thanks for the PR, @namtran1812! few comments inline.",
+                     "Thanks for the PR, @namtran1812! Requesting changes, details in line.",
+                     "Thanks for the PR, @namtran1812! Requesting changes.\nMain blocker is in the inline comment on `HashJoin.cpp`."):
+            problems = problems_after("Thanks for the PR, @namtran1812! Requesting changes.", body)
+            self.assertProblem(problems, "does not mention the inline comments")
+        asks = "Thanks for the PR, @namtran1812! Requesting changes.\n1) the description does not mention grace_hash\n2) no changelog entry"
+        self.assertEqual(problems_after("Thanks for the PR, @namtran1812! Requesting changes.", asks), [])
+
+    def test_empty_body_is_written_as_none(self):
+        text = GOOD.replace(": Request changes\n", ": Comment\n", 1).replace(
+            "(event: REQUEST_CHANGES)", "(event: COMMENT)", 1).replace(
+            "  - Author: external, @namtran1812", "  - Author: internal, @namtran1812", 1)
+        none = text.replace("Body: Thanks for the PR, @namtran1812! Requesting changes.", "Body: none", 1)
+        self.assertEqual(check_review.check(none), [])
+        empty = text.replace("Body: Thanks for the PR, @namtran1812! Requesting changes.", "Body:", 1)
+        self.assertProblem(check_review.check(empty), "write 'Body: none'")
+
+    def test_author_entry_names_the_kind(self):
+        problems = problems_after("  - Author: external, @namtran1812", "  - Author: human, @namtran1812")
+        self.assertProblem(problems, "'Author' must start with 'Hari', 'internal', 'external' or 'bot'")
 
     def test_invalid_verdict(self):
         self.assertProblem(problems_after(": Request changes\n", ": Looks fine\n"), "the first line must be")

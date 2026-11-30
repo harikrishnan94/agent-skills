@@ -29,8 +29,9 @@ is posted until he says "post".
   review event is `COMMENT` (step 8).
 - **Pin the head SHA** at the start; re-check it before presenting and again
   before posting.
-- **Record what you traced and what you ran** in the Review record. Comments
-  state findings flat.
+- **Record what you traced and what you ran** in the Review record, never in
+  a comment. Findings in the package are stated flat for Hari. The draft
+  comments are short and tentative (step 7).
 - **No step is skipped** for time or tool budget. Each step 1-7 ends up in the
   Review record (step 8) as `done`, `n/a: <reason>` or `not done: <reason>`.
   `n/a` is allowed only where the step names the condition: no review skill in
@@ -57,13 +58,21 @@ Steps 9 (post) and 10 (re-review) run only when Hari asks.
 - CI failures this PR causes.
 - The repository's own review skill, if any: apply its gates, not its output
   format. For ClickHouse, read [references/clickhouse.md](references/clickhouse.md).
-- Whether the author is Hari, another human, or an AI agent account.
+- The kind of author, which decides the greeting in step 7:
+  - `Hari`: the login is `harikrishnan94`.
+  - `bot`: an AI agent or automation account. `gh pr view --json author`
+    shows `is_bot`, the login ends in `[bot]`, or the repository's notes name
+    the account.
+  - `internal`: a human in the organization that owns the repository.
+    `gh api repos/<R>/pulls/<N> --jq .author_association` prints `MEMBER` or
+    `OWNER`.
+  - `external`: any other human.
 - Hari's other open PRs that touch the same files
   (`gh pr list --author harikrishnan94 --state open --json number,files`).
 
-Record: Author (Hari, human or AI agent account), Issues, CI caused by PR, Existing
-reviews (bot blockers included), Repo review skill (its gates, or "none in
-repo"), Overlapping PRs.
+Record: Author (`Hari`, `internal`, `external` or `bot` first, then the
+handle), Issues, CI caused by PR, Existing reviews (bot blockers included),
+Repo review skill (its gates, or "none in repo"), Overlapping PRs.
 
 ### 2. Explain
 
@@ -188,7 +197,7 @@ Write each comment with `hari-voice`, then pass it through `plain-prose` and
 its review rules override `hari-voice` where they differ.
 
 Record: Passes (those applied to every comment), Greeting (the comments.md
-rule used: human, AI agent account, test-only bot, own PR).
+rule used: external, internal, bot, test-only bot, own PR).
 
 ### 8. Present and stop
 
@@ -258,7 +267,10 @@ Verification limits: <limits>
   Request changes is `REQUEST_CHANGES`, Comment is `COMMENT`, and both
   Approve verdicts are `APPROVE`. On Hari's own PR the event is always
   `COMMENT`, because GitHub rejects approving or requesting changes on your
-  own PR; the verdict stays in the title and the Body states it.
+  own PR; the verdict stays in the title, and the Body states an approval or
+  a request for changes.
+- The Body does not mention the inline comments. With nothing of its own to
+  say, it is `Body: none`.
 - `<direct answer>` answers Hari's question. If any status below is `not
   done`, it starts with `Incomplete: <steps>.`
 - Findings and Not raising each hold bullets, or the single word `None.`
@@ -267,6 +279,8 @@ Verification limits: <limits>
   what the pass reported. An Evidence entry starts with `applied`,
   `n/a: <reason>` or `not done: <reason>`. Give the results as step 1-7 say
   in their Record lines.
+- The Author entry starts with `Hari`, `internal`, `external` or `bot`. The
+  Body opens with thanks only when it says `external`.
 - If the head moved, re-check every finding and anchor, set `Head` to the SHA
   you pinned, and say so in the direct answer.
 
