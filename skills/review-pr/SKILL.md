@@ -5,7 +5,7 @@ description: >-
   review package: what the PR does, answers to the questions he would ask,
   verified findings, and draft comments for his approval. Use whenever asked
   to review, assess, explain, sanity-check or comment on a PR, whoever wrote
-  it, including Hari's own: "review PR #N", "let's review <url>", "what does
+  it, including Hari's own: "review PR #N", "let's review a PR link", "what does
   this PR do", "is this PR valid", "can I approve this", "draft review
   comments", or a re-review after the author pushed. Use it together with, and
   in preference to, a repository's generic review skill.
