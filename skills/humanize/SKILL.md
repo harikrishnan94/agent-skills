@@ -307,12 +307,14 @@ Never, in any mode:
 A test checks one thing with the least setup: one case per code path, not
 every type or spelling the code accepts. A SQL test treats the server as a
 black box: its header says what behavior it checks, never which classes
-implement it. A test comment says what the statement checks and the result
-to expect; those comments stay. Make the output label itself the way the
-project does (a `SELECT 'what follows';` line before a group of queries), so
-a reader of the reference file knows what each line is; regenerate the
-reference only by running the test. No assertion padding. The *Never* list
-above binds test edits too.
+implement it. A test comment says what the statement checks and the result to
+expect; those comments stay. On an existing change, add or reword test
+comments and labels, but never remove an assertion, a check or a test case: a
+test that checks too much goes in the report. Make the output label itself the
+way the project does (a `SELECT 'what follows';` line before a group of
+queries), so a reader of the reference file knows what each line is;
+regenerate the reference only by running the test. No assertion padding. The
+*Never* list above binds test edits too.
 
 ## Verify before it ships
 
@@ -380,8 +382,9 @@ The closing checklist:
 - disclosure policy honored
 
 In fix mode, briefly report what changed and why, the checks run, and anything
-left unresolved. Name the reason of each comment kept, in a few words. When comments changed, report comment lines before and after
-in the cleanup scope, including docstring and block-comment prose. Count text
-lines rather than delimiters alone; preserve required notices. Explain an
-increase by the missing information it supplies. List authorized behavior
-changes separately. Do not produce a separate report file unless requested.
+left unresolved. Name the reason of each comment kept, in a few words. When
+comments changed, report comment lines before and after in the cleanup scope,
+including docstring and block-comment prose. Count text lines rather than
+delimiters alone; preserve required notices. Explain an increase by the
+missing information it supplies. List authorized behavior changes separately.
+Do not produce a separate report file unless requested.

@@ -7,12 +7,12 @@ description: >-
   tests), then looks for a way to reach the same intent that is simpler,
   more boring and shorter, and for residue left while the change was built.
   On a change of several files, `clean-change` runs it over each group of
-  related files in parallel. Told to "reduce complexity", "simplify this PR", or "clean
-  up this branch before review", it applies the proven-safe simplifications
-  by default and reports what changed; asked a question — "did this change
-  accrete cruft", is there a simpler way to do this — or told "report only",
-  it reviews without editing. Not for comments, names or tests (humanize) or
-  bug-hunting (code review).
+  related files in parallel. Told to "reduce complexity", "simplify this PR",
+  or "clean up this branch before review", it applies the proven-safe
+  simplifications by default and reports what changed; asked a question —
+  "did this change accrete cruft", is there a simpler way to do this — or
+  told "report only", it reviews without editing. Not for comments, names
+  or tests (humanize) or bug-hunting (code review).
 ---
 
 # Reduce complexity: reach the same intent with less
@@ -442,8 +442,8 @@ For diffs above roughly 50 files, don't spread attention uniformly:
 prioritize the most-churned files (`git log --oneline --since=6.months
 <head> -- <file>`), where complexity costs the most.
 
-Each shape belongs to one group. A stale comment
-or an unfinished rename is `humanize`'s.
+Each shape belongs to one group. A stale comment or an unfinished rename is
+`humanize`'s.
 
 **Design**:
 
