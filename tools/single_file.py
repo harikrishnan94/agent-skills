@@ -26,6 +26,7 @@ OUT = ROOT / "dist/single-file"
 # skill: (references in the order they are appended,
 #         (script, section heading, what the script is for, where the agent saves it))
 SKILLS = {
+    "clean-change": ([], None),
     "humanize": ([], None),
     "plain-prose": ([], None),
     "pr-description": (
