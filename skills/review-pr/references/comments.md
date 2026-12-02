@@ -12,16 +12,24 @@ differ from `hari-voice`.
   need a `suggestion` block or a list of sizes.
 - One ask per comment. Give the reason in a clause, then ask as a question
   ("can we ...?", "could you ...?").
-- Be humble. The author knows this code better, and you may be missing
-  context. A point you concluded from reading the code is your reading, not a
-  ruling: "this drops the last block" becomes "afaiu this drops the last
-  block". Use one marker per comment, such as "I think", "afaiu", "isn't it?"
-  or "may be I'm missing something". A point that is itself put as a question
-  needs none. `hari-voice` pushes back unsoftened; in a review comment this
-  rule wins.
+- Soften every point mildly. The author knows this code better, and you may
+  be missing context, so a point you concluded from reading the code reads as
+  your reading, not a ruling. `hari-voice` pushes back unsoftened; in a
+  review comment this rule wins.
+- Mild means one light touch on the conclusion: "this drops the last block,
+  isn't it?", "I think this drops the last block", "looks like this drops
+  the last block", "afaiu this drops the last block", or just "does this
+  drop the last block?". A comment that is already a question needs nothing
+  more.
+- Never heavy: no "maybe I'm missing something, but", "I could be wrong",
+  "correct me if I'm wrong" or "not sure, but", and no two softeners in one
+  comment. Heavy hedging makes a real bug read like a guess.
+- Vary the wording. No phrase is required, and no two comments in a review
+  soften the same way. Shorthand such as "afaiu" or "afaik" fits now and
+  then, not in every comment.
 - What you observed stays exact: a failing test, a number from the CI report,
-  a name. The marker goes on your conclusion, not on the fact.
-- The marker is tone, not a way to skip step 5. A point you have not verified
+  a name. The softening goes on your conclusion, not on the fact.
+- Softening is tone, not a way to skip step 5. A point you have not verified
   is checked, put to the author as a plain question, or dropped. How you
   checked ("traced it, haven't run a repro") stays in the Review record.
 - Not chatty: an inline comment has no praise, no greeting and no closing

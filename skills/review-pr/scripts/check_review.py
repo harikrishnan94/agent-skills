@@ -24,6 +24,17 @@ SELF_AUTHOR = "harikrishnan94"
 GREETING_RE = re.compile(r"^\s*(?:thanks|thank you|hi|hello|hey)\b", re.I)
 # A Body that points at the inline comments: "few comments inline", "details in line".
 INLINE_POINTER_RE = re.compile(r"\binline\b|\b(?:comments?|details?)\s+in[- ]lines?\b", re.I)
+# Mild softeners a draft tends to repeat. Each may appear in one inline comment per review.
+SOFTENERS = [
+    ("afaiu/afaik/afaics", re.compile(r"\b(?:afai(?:u|k|cs|r)|iiuc)\b", re.I)),
+    ("I think", re.compile(r"\bI think\b", re.I)),
+    ("isn't it", re.compile(r"\bisn'?t it\b", re.I)),
+]
+# Heavy hedges. A comment is softened mildly, so none of these.
+HEAVY_SOFTENER_RE = re.compile(
+    r"\bmissing something\b|\b(?:could|may|might) be wrong\b|\bcorrect me if\b|\bnot sure,? but\b",
+    re.I,
+)
 # The kind the Author entry of step 1 starts with. Only `external` is greeted.
 AUTHOR_RE = re.compile(r"^(Hari|internal|external|bot)\b", re.I)
 
@@ -265,6 +276,7 @@ def check_draft(heading, lines, verdict, problems, own_pr=False, greeted=True):
                 "Draft review: only an external author is thanked; for Hari, an "
                 "internal author or a bot the Body has no greeting or thanks"
             )
+    softened = {}
     for k, i in enumerate(items):
         no, raw, _ = lines[i]
         if not COMMENT_ANCHOR_RE.match(raw):
@@ -276,6 +288,27 @@ def check_draft(heading, lines, verdict, problems, own_pr=False, greeted=True):
         stop = items[k + 1] if k + 1 < len(items) else len(lines)
         if not has_text(COMMENT_ANCHOR_RE.sub("", raw), lines[i + 1:stop]):
             problems.append(f"line {no}: the inline comment has no text")
+            continue
+        text = " ".join([COMMENT_ANCHOR_RE.sub("", raw)]
+                        + [r for _, r, fenced in lines[i + 1:stop] if not fenced])
+        heavy = HEAVY_SOFTENER_RE.search(text)
+        if heavy:
+            problems.append(
+                f"line {no}: '{heavy.group(0)}' softens too much; one light touch "
+                "or a plain question is enough"
+            )
+        hits = [label for label, rx in SOFTENERS if rx.search(text)]
+        if len(hits) > 1:
+            problems.append(f"line {no}: one softener per comment, not {' and '.join(hits)}")
+        for label in hits:
+            softened.setdefault(label, []).append(raw.split(".", 1)[0])
+    for label, numbers in softened.items():
+        if len(numbers) > 1:
+            problems.append(
+                f"Draft review: comments {', '.join(numbers)} soften the same way "
+                f"('{label}'); vary the wording, or drop it where the comment is "
+                "already a question"
+            )
 
 
 def parse_record(lines):

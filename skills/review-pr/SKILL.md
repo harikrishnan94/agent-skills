@@ -31,7 +31,7 @@ is posted until he says "post".
   before posting.
 - **Record what you traced and what you ran** in the Review record, never in
   a comment. Findings in the package are stated flat for Hari. The draft
-  comments are short and tentative (step 7).
+  comments are short and mildly softened (step 7).
 - **No step is skipped** for time or tool budget. Each step 1-7 ends up in the
   Review record (step 8) as `done`, `n/a: <reason>` or `not done: <reason>`.
   `n/a` is allowed only where the step names the condition: no review skill in
@@ -271,6 +271,8 @@ Verification limits: <limits>
   a request for changes.
 - The Body does not mention the inline comments. With nothing of its own to
   say, it is `Body: none`.
+- Each inline comment is softened mildly: one light touch on the conclusion,
+  never a heavy hedge. No two comments soften the same way.
 - `<direct answer>` answers Hari's question. If any status below is `not
   done`, it starts with `Incomplete: <steps>.`
 - Findings and Not raising each hold bullets, or the single word `None.`

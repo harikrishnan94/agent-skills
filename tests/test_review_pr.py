@@ -225,6 +225,28 @@ class CheckReviewTests(unittest.TestCase):
         asks = "Thanks for the PR, @namtran1812! Requesting changes.\n1) the description does not mention grace_hash\n2) no changelog entry"
         self.assertEqual(problems_after("Thanks for the PR, @namtran1812! Requesting changes.", asks), [])
 
+    def test_comments_do_not_all_soften_the_same_way(self):
+        one = "`04102` still expects the re-probe, can we update it?"
+        two = "could you post before/after on the issue's repro?"
+        first = "afaiu `04102` still expects the re-probe, can we update it?"
+        same = GOOD.replace(one, first, 1).replace(
+            two, "afaik there are no numbers yet, could you post before/after on the issue's repro?", 1)
+        self.assertProblem(check_review.check(same), "comments 1, 2 soften the same way")
+        varied = GOOD.replace(one, first, 1).replace(
+            two, "I think there are no numbers yet, could you post before/after on the issue's repro?", 1)
+        self.assertEqual(check_review.check(varied), [])
+
+    def test_comments_are_softened_mildly(self):
+        one = "`04102` still expects the re-probe, can we update it?"
+        for heavy in ("maybe I'm missing something, but `04102` still expects the re-probe?",
+                      "I could be wrong, but `04102` still expects the re-probe, can we update it?",
+                      "not sure, but doesn't `04102` still expect the re-probe?"):
+            self.assertProblem(check_review.check(GOOD.replace(one, heavy, 1)), "softens too much")
+        stacked = "I think `04102` still expects the re-probe, isn't it?"
+        self.assertProblem(check_review.check(GOOD.replace(one, stacked, 1)), "one softener per comment")
+        mild = "looks like `04102` still expects the re-probe, can we update it?"
+        self.assertEqual(check_review.check(GOOD.replace(one, mild, 1)), [])
+
     def test_empty_body_is_written_as_none(self):
         text = GOOD.replace(": Request changes\n", ": Comment\n", 1).replace(
             "(event: REQUEST_CHANGES)", "(event: COMMENT)", 1).replace(
