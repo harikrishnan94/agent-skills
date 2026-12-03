@@ -12,7 +12,7 @@ description: >-
   simplifications by default and reports what changed; asked a question —
   "did this change accrete cruft", is there a simpler way to do this — or
   told "report only", it reviews without editing. Not for comments, names
-  or tests (humanize) or bug-hunting (code review).
+  or test prose (humanize) or bug-hunting (code review).
 ---
 
 # Reduce complexity: reach the same intent with less
@@ -30,11 +30,14 @@ more simply. There are two ways that happens, and you look for both:
 
 Four properties govern everything below:
 
-- **Intent first.** Every verdict is relative to a written intent record
-  (Step 2). A construct is needless only against a requirement list, and a
-  simpler approach is simpler only if it meets every line of it.
-- **Fix by default, evidence-gated.** An imperative invocation applies what
-  clears Step 8's gate; a question or an explicit "report only" makes the
+- **Intent first, mechanisms challenged.** Every verdict is relative to a
+  written intent record that separates fixed intent from challengeable
+  mechanisms (Step 2). Every prescribed helper, flag, layout or ruled-out
+  path is tested against the final branch state, even when the prompt or a
+  review note named it.
+- **Fix by default, evidence-gated.** An imperative invocation auto-applies
+  what clears Step 8's gate, including proven internal restructures and
+  internal approach wins; a question or an explicit "report only" makes the
   run read-only (Step 8 tells them apart): the user's tree does not change,
   though a scratch-copy prototype (Step 7) is still allowed unless the
   caller or the user forbids running code.
@@ -43,8 +46,9 @@ Four properties govern everything below:
   at large, except the few forced lines Step 8 bounds and an approach
   finding's fix location where the problem starts (the loader, the schema).
 - **Structural.** This skill judges how the change is put together, down to
-  a single handler, branch or wrapper. Comments, names and tests are
-  `humanize`'s, and bug-hunting is code-review tooling's.
+  a single handler, branch, struct layout, file split, or redundant
+  PR-added test. Comments, names and test prose are `humanize`'s, and
+  bug-hunting is code-review tooling's.
 
 ## What it looks for
 
@@ -89,30 +93,37 @@ taste is not a finding.
   a later PR.
 - **Boring** — the lowest rung of this ladder that does the job. Lowest is
   calling something the repo already has that does the job: a helper, a
-  module, a constraint. Then a language construct; the standard library; a
+  module, a constraint. Then a plain language construct or standard-library
+  facility from the repo's pinned language version (such as C++20/23
+  `[[no_unique_address]]`, `requires`, `if constexpr`, `std::span`); a
   dependency or platform the repo already runs on (its database, its
   framework); a pattern the repo already uses; then new code, which includes
-  the diff's own new helpers and abstractions; and last a new dependency or
-  paradigm, or reflection, metaprogramming, code generation or a new
-  concurrency primitive, whatever library it comes from. Test: every
-  mechanism carries two receipts. Prevalence: a grep count with two or three
-  file:line uses, the manifest entry, or the stdlib or platform docs. Known
-  failure modes: an existing test or error-handling path for that mechanism
-  in this repo, or the docs' account of how it fails. Prevalence without the
-  second receipt is "used, not boring", and no receipt at all is "unknown";
-  either way the mechanism gets no boring credit and sits on the new-code
-  rung. Not boring: what you happen to know, or a common repo pattern that
-  is itself the complexity.
-- **Short** — the fewest elements a reader must learn. Test: count names
-  visible outside their unit (exported symbols, parameters, types), files,
-  dependencies, public surface and patched call sites. Branches belong to
-  Simple; local variables count nowhere. Never characters or lines: an
-  alternative that packs more into each line, nests deeper, or inlines a
-  named intermediate or small function whose body survives at the call site
-  is not shorter. Inlining that also deletes work — a second pass, a
-  duplicated loop, a fold-after step the first loop can do — is shorter, and
-  simpler too. A smaller diff may be noted under switching cost, never as
-  the reason for a verdict.
+  the diff's own new helpers, base structs and abstractions; and last a new
+  dependency or paradigm, reflection, SFINAE/type-trait metaprogramming,
+  code generation or a new concurrency primitive, whatever library it comes
+  from. Test: standard constructs and stdlib calls from the pinned language
+  standard need only not be banned by the repo's own conventions
+  (`AGENTS.md`, style docs) — never penalize them for low grep counts in the
+  repo. Every repo helper, repo pattern or third-party dependency mechanism
+  carries two receipts: prevalence (two or three `file:line` uses or the
+  manifest entry) and known failure modes (an existing test, error path, or
+  docs account); missing either puts it on the new-code rung. Not boring:
+  what you happen to know, or a common repo pattern that is itself the
+  complexity.
+- **Short** — the fewest elements a reader must learn. Test: count exported
+  symbols, internal types/structs/enums, inheritance layers, template
+  parameters, struct fields, cross-function parameters, new files, `<base>`
+  files with a non-zero diff (returning a `<base>` file to zero diff lowers
+  this count), dependencies, public surface and patched call sites. Moving a
+  template-independent cold body out of an instantiated header into a `.cpp`
+  file is exempt from cross-file symbol counts. Branches belong to Simple;
+  local variables count nowhere. Never characters or lines: an alternative
+  that packs more into each line, nests deeper, or inlines a named
+  intermediate or small function whose body survives at the call site is not
+  shorter. Inlining that also deletes work — a second pass, a duplicated
+  loop, a fold-after step the first loop can do — is shorter, and simpler
+  too. A smaller diff may be noted under switching cost, never as the reason
+  for a verdict.
 - **Elegant** — a restatement of the problem under which a special case or
   an error path disappears, so the argument that the code is correct gets
   shorter: an error defined out of existence, or a special case the general
@@ -197,8 +208,10 @@ wins.
   long, guard-clause early returns, many small functions (decomposition, not
   a helper that adds a pass, a mode or state), long single-operator boolean
   chains, named intermediate variables, the language's own idiom (Go's
-  repeated `if err != nil`), deliberate duplication in tests — tests favor
-  clarity over DRY. These read as complex and are the simple form.
+  repeated `if err != nil`), pre-existing `<base>` tests, and deliberate
+  inline setup inside kept tests (clarity over DRY helpers). Bloated
+  PR-added test matrices, duplicate-setup sibling new test files, and
+  superseded scaffolding unit tests are in scope (Step 5).
 - **Never flag mechanical territory:** generated code, vendored
   dependencies, migrations, lockfiles, anything a linter or formatter owns.
 - **Never flag pre-existing complexity as findings:** complexity the diff
@@ -268,16 +281,18 @@ non-goals — the earlier one wins. On behavior, an executed test outranks
 prose; record any conflict between the two under Assumptions and handle it
 as When to ask says.
 
-1. **The user's statement** in this invocation. It sets the scope, but hunks
-   it does not explain are still reviewed and reported.
-2. **The linked issue or ticket**, as amended by decisions accepted later in
+1. **The user's statement** in this invocation. It sets the intent and
+   scope, and any explicit "do not edit file X" instruction bounds Step 8,
+   but named mechanisms remain challengeable (see below) and hunks it does
+   not explain are still reviewed and reported.
+2. **The linked issue or ticket**, as amended by intent-level decisions in
    the review thread.
 3. **The PR title and description.** Descriptions go stale as a change is
    reworked.
-4. **The PR's review threads**, human and bot, whenever a PR exists. An
-   accepted ask becomes a Constraint line — a hard one, however awkward the
-   shape it forces — and outranks the issue and the description where they
-   disagree, because descriptions are rarely updated after review. The
+4. **The PR's review threads**, human and bot, whenever a PR exists. Split
+   every review ask into the **intent or invariant** it protects (fixed: for
+   example, "dead events must never re-enter") and the **mechanism** it
+   prescribed (challengeable: for example, a three-state helper class). The
    absence of a comment is not evidence that a shape is unjustified: most
    review-round reshaping never gets one. This read does not count against
    the handful of reads below.
@@ -298,30 +313,37 @@ as When to ask says.
 7. **The observable behavior change** you can read from the diff. Always
    label it inferred.
 
-Bound this to a handful of reads, then write the **intent record**, in at
-most about ten lines:
+Split every prompt, design note, PR description and review thread into two
+buckets before writing the **intent record** (at most about twelve lines):
 
-- **Goal** — one sentence: the problem and its user-visible effect, stated
-  as behavior, with no symbol names from the diff.
-- **Requirements** R1..Rn — each an input and the expected behavior, sad
-  paths and data already in the field included, each with its source (user /
-  issue / PR / commit / test / inferred). Mark each one claimed or verified.
-  It is claimed when its only sources are the PR text and tests the same PR
-  adds: those tests show the behavior works, not that this change needs it.
-  A default value or a new setting is the author's choice, not a
-  requirement.
-- **Compatibility** — what must keep working: pass-at-both tests, externally
-  consumed surfaces, stored data and formats.
-- **Non-goals** — things that could reasonably be in scope but are not.
-- **Constraints** — accepted review asks, performance budgets with numbers,
-  platform, rollout, and alternatives the author already ruled out, with
-  their reason.
-- **Assumptions** — every reading you chose where sources were silent or
-  disagreed, with the reading you rejected.
+1. **Intent and spirit (fixed):**
+   - **Goal** — one sentence: what gets faster or fixed and its observable
+     effect, with no symbol names from the diff.
+   - **Requirements** R1..Rn — each an input and observable SQL/API behavior
+     (sad paths, safety invariants and field data included), with its source
+     (user / issue / PR / review / commit / test / inferred) and marked
+     claimed or verified. It is claimed when its only sources are PR text
+     and tests the same PR adds.
+   - **Compatibility & hard constraints** — pass-at-both `<base>` tests,
+     externally consumed surfaces, user-visible settings, wire/on-disk
+     formats, rollout rules, performance floors with numbers, and files
+     explicitly excluded from editing in this invocation.
+   - **Non-goals & assumptions** — out-of-scope items, plus any reading
+     chosen where sources disagreed.
+2. **Prescribed mechanisms (challengeable):**
+   - Helpers, flags, file splits, class/state-machine hierarchies, struct
+     layouts, and paths the user, author or a reviewer asked to build,
+     restore, or ruled out earlier (such as `row_list` support for
+     single-disjunct mixed `ON`), each recorded with its stated reason.
 
-Keep the author's solution choices out of the requirements: "adds a
-`retry_after` parameter to the client" is a mechanism; "a 429 response is
-retried after the delay the server asked for" is a requirement.
+Never freeze a prescribed mechanism into Requirements or Hard constraints:
+"adds a `retry_after` parameter" or "uses six policy base structs" is a
+mechanism, not intent. Steps 3 and 7 must try to falsify every prescribed or
+earlier-ruled-out mechanism against the final `<head>` state. If a simpler
+shape meets the full intent, safety invariants and performance bar, overturn
+the mechanism: highlight the challenged decision at the top of the report,
+and in fix mode apply it directly unless the user explicitly forbade editing
+that file in this invocation.
 
 Then check each claim against the diff's file list and hunk headers (`git
 diff --stat <base> <head>` and the `@@` lines of `git diff -U0 <base>
@@ -382,12 +404,14 @@ Fill in the sketch's column of the **ledger** now and the diff's column
 while you reconcile below, one row per counted element of the four words.
 Simple: braids, new state and modes, interacting branches, caller
 obligations, cases a reviewer must check. Boring: the rung of each mechanism
-and its receipts. Short: externally visible names, files, dependencies,
-public surface, patched call sites. These counts are what the four words
-mean in a finding. A shape on the never-flag list never counts against
-either column, in any row: flat switch arms and guard-clause returns are not
-interacting branches, and named intermediates and small functions are not
-extra names.
+and its receipts. Short: exported symbols, internal types/structs/enums,
+inheritance layers, template parameters, struct fields, cross-function
+parameters, new files, `<base>` files with non-zero diff, dependencies,
+public surface, patched call sites (with `.h`-to-`.cpp` cold-body moves
+exempt). These counts are what the four words mean in a finding. A shape on
+the never-flag list never counts against either column, in any row: flat
+switch arms and guard-clause returns are not interacting branches, and named
+intermediates and small functions are not extra names.
 
 Then reconcile. Read the diff closely and compare it with the sketch. A
 significant hunk no requirement explains is scope creep or a tangled
@@ -469,12 +493,15 @@ Each shape belongs to one group. A stale comment or an unfinished rename is
 | Needless visibility | export/public added here; the symbol is referenced only within its own file | remove the keyword, never the symbol |
 | Config/CI residue | config keys, CI steps, build targets, registry or enum entries orphaned by this change's own deletions | delete alongside |
 | State for one kind of build | a member, field or counter added here that every build compiles and only code under a debug, sanitizer or test-build `#ifdef` reads | put it under the same guard as its readers |
+| Base-file residue | small additions on `<base>` interfaces or files (fields, flags, hooks) read only by the new path or movable into the new path | move into the new path, return the `<base>` file to zero diff |
+| Redundant PR-added tests | construction-wave unit tests whose code paths PR-added end-to-end tests cover (honoring repo rules like `AGENTS.md` preferring `.sql` over `gtest`); combinatorial type/join-kind/option matrices hitting one code path; sibling new test files duplicating heavy setup (`<base>` tests and unique boundary/NULL/empty/compat cases untouched) | delete superseded unit tests, trim matrix to one case per code path, merge duplicate-setup new test files (never weaken kept assertions) |
 
 **Structure**:
 
 | Shape | Detection evidence | Mechanical fix |
 |---|---|---|
 | Unearned indirection | delegate-only wrapper with one caller; hook or generic with one user and no second-variant test; a function whose name says exactly what its body reads; a class that is one simple function; a layer that is half-or-more pure pass-through (exempt test seams, public API, and a single-use helper that names an operation or isolates an invariant) | inline / collapse |
+| Single-consumer new file or header | a new file or header (`diff-filter=A`) imported or `#include`d by only one caller, with no public API or build-decoupling need | fold into its sole caller (for C++, always into a sole `.cpp`; into a sole `.h` when it adds no heavy `#include`s to wider consumers) and delete the file |
 | Wrong abstraction | this diff adds a parameter plus a conditional keyed on it to a shared helper — new or pre-existing — and every in-diff call site passes the same constant | inline it back into its callers — duplication is cheaper than the wrong abstraction; never propose another parameter instead |
 | Redundant re-check on a dominated path | dominance argument plus caller enumeration; dominance is void across lock acquisition, await/suspension points, or shared mutable state — double-checked locking is intentional; never at trust boundaries (hard rules) | remove the inner check |
 | Sequencing scaffolding | orchestration or ordering machinery where no observable result depends on execution order | remove the ordering constraint |
@@ -496,6 +523,8 @@ repository wins.
 | Template machinery nobody needs (T.120) | a template added here with one distinct argument list in the repo; `enable_if`, `void_t` or tag dispatch where the repo's standard has concepts; not a template public for others to instantiate | a plain function; `requires`, `if constexpr` or two overloads |
 | Macro where the language has the construct (ES.31) | a `#define` added here that names a constant, wraps an expression or aliases a type, with no stringizing, token pasting, `__FILE__`/`__LINE__` or control flow; include guards and configuration `#ifdef`s are not | a `constexpr` variable, an `inline` function, `using` |
 | Variable declared before its value (ES.22) | declared without its final value and assigned in branches before the first read, or 20 or more lines before its first use; not a buffer hoisted out of a loop to keep its capacity | initialize at the declaration: a conditional expression, a helper, an `if` or `for` initializer |
+| Two-state internal enum | a single-consumer two-value `enum class` stored in a named field, local variable, or unambiguous predicate return | a named `bool` (keep `enum class` only where callers pass bare positional literals) |
+| Template-independent cold body in an instantiated header | a cold loop or helper inside a header that uses no template parameters (or only runtime sizes/types) and gets compiled or instantiated repeatedly | move out-of-line into a `.cpp` file (exempt from `Short` cross-file symbol counts) |
 
 **Flags get one extra pass** before the constant-threaded verdict. Classify
 the toggle — release, experiment, ops kill-switch, permission — because
@@ -573,12 +602,14 @@ Three verdicts, not two:
 Presume inherent unless proven redundant within this change: sad-path,
 retry, and telemetry code; security and fraud checks; concurrency, overflow,
 and NULL handling; external-interface conformity; compatibility shims; i18n
-and legal requirements; anything a reviewer asked for; and tests, seams,
-test doubles, and CI plumbing — modifiability work is never speculative
-generality, only capability built for a presumptive feature is. An approach
-candidate may still replace such code when it meets the same requirement
-another way, except security, auth and fraud checks and shapes a reviewer
-asked for, which it may only label or ask about.
+and legal requirements; `<base>` tests, seams for external I/O, and CI
+plumbing — modifiability work is never speculative generality, only
+capability built for a presumptive feature is. PR-added tests answer to the
+PR-test pruning rules (Step 5), and prescribed mechanisms — whether from
+prompts, design notes or review threads — remain challengeable whenever a
+simpler shape meets the fixed intent and safety invariants. Security, auth
+and fraud defense-in-depth checks may only be labeled or asked about, never
+removed.
 
 ## Step 7 — Verify before reporting
 
@@ -607,19 +638,20 @@ the finding's impact line. Drop without exception:
 - a recommendation whose replacement cannot be written as a concrete
   before/after sketch, or whose sketch is a no-op — "verify that" and
   "consider ensuring" are not findings;
-- an approach the author already ruled out, unless you checked their stated
-  reason in code and it does not hold; say what you checked.
+- a challenge to a prescribed or earlier-ruled-out mechanism whose stated
+  reason still holds when checked against `<head>` code, layout or
+  measurements (always try to falsify the stated reason against `<head>`
+  first, and record what you checked).
 
 A reportable finding's fix deletes, collapses, or rewrites a named artifact
-— a flag, branch, parameter, adapter, handler, file or duplicated block — or,
-for an approach finding, replaces a named set of them with a named existing
-means.
+— a flag, branch, parameter, adapter, handler, struct layout, file,
+duplicated block or redundant PR-added test — or, for an approach finding,
+replaces a named set of them with a named existing means.
 
 ### The bar for an approach finding
 
-An approach finding proposes reaching the intent another way. It is
-report-only unless the user asks for that approach to be applied, and it
-must carry all of these:
+An approach finding proposes reaching the intent another way (Step 8 says
+when it auto-applies), and it must carry all of these:
 
 1. **Coverage map** — every requirement and compatibility line of the intent
    record, mapped to the place in the alternative that meets it. An unmapped
@@ -633,27 +665,31 @@ must carry all of these:
    alternative wins on a word (lower on at least one of its rows, higher on
    none), is no larger on any row of a higher-ranked word, and is on the
    same or a lower ladder rung. "Equally valid" is taste: drop it.
-5. **Prototype** — the alternative applied in a scratch copy outside the
-   user's tree: a new directory under the session scratchpad or from `mktemp
-   -d`, filled with `git archive <head> | tar -x -C <scratch>`. In a
-   read-only run that is the only copy method; a `git worktree` added in an
-   editing run is removed afterwards. In hunk mode the head is the working
-   tree, which `git archive` does not see: copy its tracked and untracked,
-   non-ignored files instead (`git ls-files -co --exclude-standard`). Run
-   the change's own tests there first, and the full suite only if they pass.
-   Tests that check a requirement must pass. A test that pins the replaced
-   mechanism — calls a helper the alternative deletes, or builds a state the
-   alternative makes impossible — is deleted when an existing test already
-   checks the same requirement (name that test), and otherwise rewritten in
-   the scratch copy to check it; a rewritten test must also pass against
-   head and, when the original failed at base, fail at base too. The finding
-   names each deleted or rewritten test. For each requirement the
-   alternative meets in a different way, run at least one input through head
-   and through the prototype and compare: claim only "same behavior on these
-   inputs". Keep every line the move does not require; never special-case
-   test inputs. If you cannot prototype here, or the caller forbids running
-   code (`review-pr` does not build by default), the finding is a question
-   that names the prototype that would settle it.
+5. **Prototype & hot-path gate** — the alternative applied in a scratch copy
+   outside the user's tree: a new directory under the session scratchpad or
+   from `mktemp -d`, filled with `git archive <head> | tar -x -C <scratch>`.
+   In a read-only run that is the only copy method; a `git worktree` added
+   in an editing run is removed afterwards. In hunk mode the head is the
+   working tree, which `git archive` does not see: copy its tracked and
+   untracked, non-ignored files instead (`git ls-files -co
+   --exclude-standard`). Run the change's own tests there first, and the
+   full suite only if they pass. Tests that check a requirement must pass. A
+   test that pins the replaced mechanism — calls a helper the alternative
+   deletes, or builds a state the alternative makes impossible — is deleted
+   when an existing test already checks the same requirement (name that
+   test), and otherwise rewritten in the scratch copy to check it; a
+   rewritten test must also pass against head and, when the original failed
+   at base, fail at base too. The finding names each deleted or rewritten
+   test. For each requirement the alternative meets in a different way, run
+   at least one input through head and through the prototype and compare:
+   claim only "same behavior on these inputs". **When the intent includes
+   performance or the edit touches hot structs or hot loops**, also check
+   `sizeof`/`alignof`, inspect generated codegen (`-S` / `objdump`), or run
+   a quick A/B benchmark against `<head>` and record the result. Keep every
+   line the move does not require; never special-case test inputs. If you
+   cannot prototype here, or the caller forbids running code (`review-pr`
+   does not build by default), the finding is a question that names the
+   prototype that would settle it.
 6. **Switching cost** — files and lines to rewrite, tests to change, data to
    migrate, and the risk. Weigh only cost from here on: the author's effort
    so far and the current code's presence are not evidence.
@@ -689,69 +725,76 @@ Preflight, before the first edit:
 - Run the repo's verification once on the untouched tree — the narrowest
   test selection exercising the diff plus the repo's standard quick gate
   (build, typecheck), extended to the full suite when any deletion-type
-  finding is a candidate. This is the baseline: only failures new against it
-  indict an edit. If verification cannot run in this environment (CI-only,
-  missing services or secrets), the run demotes to report-only, findings
-  marked unverifiable here.
+  finding is a candidate. When the intent includes performance and any
+  candidate touches hot structs or hot loops, also record `<head>`'s
+  `sizeof`/`alignof`, codegen or A/B benchmark baseline. Only regressions
+  new against the baseline indict an edit. If verification cannot run in
+  this environment (CI-only, missing services or secrets), the run demotes
+  to report-only, findings marked unverifiable here.
 - Record every edit so it can be undone exactly: snapshot the pre-edit state
   first (`git stash create`, noting the SHA without stashing, or a saved
   diff plus copies of the files in scratch). "Revert" below means
   inverse-applying the skill's own recorded edits — never `git restore` or
   `git checkout` against HEAD, which on a dirty tree destroy the author's
   uncommitted work.
-- Never edit a file that already carries uncommitted author changes;
-  findings touching one demote to report-only.
+- Never edit a file that already carries uncommitted author changes, or a
+  file the user explicitly forbade editing in this invocation; findings
+  touching one demote to report-only.
 
 The gate, per finding — the verdict must be *accidental, removable*, and the
 fix type picks its oracle:
 
-- **Restructures** — inline, collapse, hoist, unify, dedup, decide-once:
-  need the remove-verdict evidence bar (Hard rules; a traced execution and
-  verbatim in-diff clone identity qualify as control-flow grade for their
-  shapes) AND existing tests exercising the behavior the edit moves through.
-- **Deletions of production-dead code** — dead scaffolding, dead arms,
-  speculative hooks, development diagnostics, needless visibility, config
-  residue orphaned by this diff's own deletions:
-  the clean liveness run is the coverage; dead code has no tests to demand.
-  The surviving suite must still pass. In the test-alive case, delete the
-  symbol and its tests together and verify with the full remaining suite.
-- **Never apply — report only:** approach findings, unless the user asks for
-  that approach; ambiguous findings and anything phrased as a question;
-  findings that rest on an assumed reading of the intent; *accidental but
-  justified* shapes (isolating and labeling is the author's call); tangled
-  ride-alongs (splitting is the author's decision); flag-management/config-
-  side removals that need a rollout; compound multi-file restructures
-  (compound means moving behavior between files or replacing one shape with
-  another across files, such as unifying two data shapes or merging modules;
-  deleting a parameter and fixing its call sites, or deleting a dead symbol,
-  is not compound); findings a previous report for this branch already
-  presented — the author has seen and not taken them; and all pre-existing
-  complexity.
+- **Internal restructures and internal approach wins** — inline, collapse,
+  hoist, unify across files, fold single-consumer headers, revert `<base>`
+  residue, move cold bodies to `.cpp`, and Step 7-prototyped internal
+  approach wins inside the PR's scope: **auto-apply** whenever external
+  behavior, public interfaces, user-visible settings, wire/on-disk formats
+  and performance stay the same, existing or rewritten requirement tests
+  exercise the behavior, and the hot-path layout/perf gate passes.
+- **Deletions of production-dead code and redundant PR-added tests** — dead
+  scaffolding, dead arms, speculative hooks, development diagnostics,
+  needless visibility, orphaned config/build entries, superseded PR-added
+  unit tests, redundant PR-added matrix rows, and duplicate-setup sibling
+  new test files: the clean liveness run or traced code-path equivalence is
+  the oracle, `<base>` tests stay untouched, kept assertions stay
+  unweakened, and the surviving suite must pass.
+- **Hot-path layout and performance gate:** when the intent includes
+  performance, require a `sizeof`/`alignof` check, codegen check (`-S` /
+  `objdump`), or quick A/B benchmark before keeping any edit on hot structs
+  or inner loops. If layout grows, codegen regresses, timing drops, or the
+  hot-path effect cannot be verified here, revert and demote that edit to
+  report-only.
+- **Never apply — report only:** changes to external behavior, public
+  interfaces consumed outside the module, user-visible settings, or
+  wire/on-disk formats; edits with a performance trade-off; rollout-gated
+  flag/config removals; ambiguous findings and questions; findings resting
+  on an assumed intent reading; *accidental but justified* shapes; tangled
+  ride-alongs; edits to dirty or user-excluded files; findings declined in
+  an earlier pass **only when no later commit touched their files, symbols
+  or callers** (re-evaluate from scratch whenever later commits changed
+  surrounding code); and all pre-existing complexity.
 
-Apply and verify one finding at a time — apply, run the baseline's
-verification, keep or revert — so a failure indicts exactly one edit; after
-any revert, re-check that later findings' premises still hold. A failure
-reverts that finding's edit completely and demotes it to a report entry
-carrying the new-against-baseline failures as evidence; never leave an edit
-half-applied, and never weaken a test to keep one. A mechanical fix may
-force a few out-of-diff lines — the config entry orphaned by an in-diff
-deletion, a rename's missed call site: edit the minimal set and list each
-forced line in the finding's Status; a fix needing more than that is
-report-only.
+Apply an internal approach win first (as one unit from its verified
+prototype diff, rewritten tests included), folding the local findings it
+replaces under **If you revert this approach**. Then apply remaining
+findings one at a time — apply, run baseline verification (plus the hot-path
+gate where applicable), keep or revert — so a failure indicts exactly one
+edit; after any revert, re-check later findings' premises. After all
+structural cuts land, grep the symbols, fields, parameters and headers they
+touched across the PR diff once more to strip newly orphaned in-diff
+parameters, fields, single-caller headers and `<base>` residue before a
+final verification pass. A failure reverts that finding's edit completely
+and demotes it to a report entry carrying the new-against-baseline failures
+as evidence; never leave an edit half-applied, and never weaken a test to
+keep one. A mechanical fix may force a few out-of-diff lines — the config
+entry orphaned by an in-diff deletion, an approach's boundary line, a
+rename's missed call site: edit the minimal set and list each forced line in
+Status; a fix needing broad out-of-scope edits stays report-only.
 
-A local finding inside code an approach finding would replace is still
-applied when it clears the gate, because the author may decline the
-approach. No local finding, wherever it sits, is applied when it deletes or
-changes something an approach's sketch or reuse receipt depends on: it is
-report-only, gate "the approach depends on it". After each applied edit,
-re-check that every approach finding's premises still hold; if one no longer
-does, revert that edit and report it under the same gate.
-
-When the user asks for an approach finding to be applied, apply its
-prototype diff as one unit, rewritten tests included. It is exempt from the
-compound and out-of-diff bars, not from the dirty-file rule. Verify it
-against the baseline like any other edit, and list each rewritten test in
-Status with the requirement it still checks.
+When an approach finding stays report-only (for example, it touches a public
+interface or setting), still apply gate-clearing local findings inside the
+code it would replace unless they delete something its sketch depends on
+(gate "the approach depends on it").
 
 Follow each finding's own edit recipe (its Cleaner shape) and leave
 everything uncommitted for the author to keep or revert; commit only if
@@ -780,11 +823,15 @@ passed"). Write in a neutral tone: describe the code, not the author, and
 use no superlatives.
 
 Open with the tree state in one line — how many findings were applied, which
-files changed, and the verification result — so the author knows before
-reading anything else whether their working tree moved. Then one or two
-sentences that answer the request: the main simplification, or that the
-change is already in its simple form. Then the scope (base commit, what was
-scanned) and the intent record, in plain words.
+files changed (noting deleted files and `<base>` files returned to zero
+diff), and the verification result — so the author knows before reading
+anything else whether their working tree moved. Whenever a prescribed
+mechanism or earlier-ruled-out path from the prompt, design notes, PR text
+or review threads was falsified, highlight **Challenged decisions** right
+after the opening summary: what was prescribed, why `<head>` does not need
+it, and the simpler shape that meets the full intent and performance bar.
+Then one or two sentences that answer the request, the scope (base commit,
+what was scanned), and the two-bucket intent record in plain words.
 
 Each finding, in this structure:
 
@@ -807,63 +854,67 @@ Each finding, in this structure:
   follow from shape alone.
 - **Cleaner shape** — an edit recipe in small behavior-preserving steps,
   landing as its own structure-only commit, separate from behavior changes,
-  when the author lands it; compound multi-file restructures get staged or
-  demoted to follow-up. An approach finding that changes behavior anywhere —
-  data migrated, a new error a caller can see — says so and is not called
-  structure-only.
+  when the author lands it. An approach finding that changes external
+  behavior anywhere — data migrated, a new error a caller can see — says so
+  and is not called structure-only.
 - **Behavior preservation** — every requirement the shape touches; the test
-  coverage status; if uncovered, the test that would make the edit safe.
+  coverage status (and `sizeof`/`alignof`, codegen or benchmark check on hot
+  paths); if uncovered, the test that would make the edit safe.
 - **Severity × disposition** — issue / suggestion / nit, crossed with:
   before merge / fine as a follow-up PR / question for the author. Pin
   severity to the concrete consequence, not the persuasiveness of the
   write-up; every finding is non-blocking, and the author decides whether to
-  keep an applied edit or act on a report-only one. Signature- and
-  hierarchy-crossing recommendations carry the highest regression risk —
-  weight them down.
+  keep an applied edit or act on a report-only one. Public-signature and
+  external-contract changes carry the highest regression risk — weight them
+  down.
 - **Status** — *applied* (files touched, any forced out-of-diff lines, and
-  the verification receipt: the command run and its result against the
-  baseline); *applied, then reverted* (the new-against-baseline failure as
-  the receipt); or *report-only*, saying in plain words what stopped it —
-  approach finding, the approach depends on it, ambiguous verdict, assumed
-  intent, author's-call shape, uncovered behavior, dirty file,
-  rollout-gated, compound restructure, out-of-diff bound exceeded,
-  unverifiable here, or a question-phrased / user-requested report-only run.
+  the verification receipt: the command run, hot-path layout/perf check when
+  applicable, and result against the baseline); *applied, then reverted*
+  (the new-against-baseline failure as the receipt); or *report-only*,
+  saying in plain words what stopped it — external behavior / public
+  interface / setting / format change, performance trade-off or unverified
+  hot path, the approach depends on it, ambiguous verdict, assumed intent,
+  author's-call shape, uncovered behavior, dirty or user-excluded file,
+  rollout-gated, out-of-diff bound exceeded, unverifiable here, or a
+  question-phrased / user-requested report-only run.
 
 An approach finding adds the Step 7 bar's fields after Evidence: Coverage
 map, Counts (diff → alternative, in plain words: "helpers 2 → 0, patched
-call sites 3 → 0"), Prototype (what item 5 ran, deleted or rewrote, and
-compared), Switching cost and Unless. The local findings it would supersede
-fold into it under **If you keep the current approach**, one line each: the
-edit and its evidence in one sentence, enough to act on. An applied one also
-keeps its full entry; root-cause grouping never merges applied edits away.
-An approach finding is a suggestion; it is an issue only when the prototype
+call sites 3 → 0"), Prototype (what item 5 ran, deleted or rewrote,
+measured, and compared), Switching cost and Unless. The local findings it
+supersedes fold into it under **If you revert this approach** (or **If you
+keep the current approach** when report-only), one line each: the edit and
+its evidence in one sentence, enough to act on. An applied one also keeps
+its full entry; root-cause grouping never merges applied edits away. An
+approach finding is a suggestion; it is an issue only when the prototype
 shows the current diff failing a requirement. It is "before merge" when
-switching costs no more than the diff itself and removes new state or public
-surface; otherwise it is a follow-up or a question.
+switching costs no more than the diff itself and removes new state, internal
+surface or `<base>` diffs; otherwise it is a follow-up or a question.
 
-Order the report: the approach finding, if any; then local findings in this
-change; then pre-existing complexity the diff touches (labeled as such,
-never mixed in); then open questions, each one whose answer changes what the
-author does — drop a question the report's own analysis already answers;
-then **Dropped candidates** — one line each: the shape or move, and the
-evidence that killed it. Group findings that share one root cause into a
-single entry. Report at most three nits and summarize the rest as a count.
-If a previous reduce-complexity report exists for this branch, do not
-re-report what it already said. If nothing survives, the report is short:
-the base commit, the intent record, what was scanned, the simpler approach
-you tried and why it does not win (one or two sentences), and the strongest
-candidate with the evidence that killed it.
+Order the report: challenged decisions (when any); the approach finding, if
+any; then local findings in this change; then pre-existing complexity the
+diff touches (labeled as such, never mixed in); then open questions, each
+one whose answer changes what the author does — drop a question the report's
+own analysis already answers; then **Dropped candidates** — one line each:
+the shape or move, and the evidence that killed it. Group findings that
+share one root cause into a single entry. Report at most three nits and
+summarize the rest as a count. If a previous reduce-complexity report exists
+for this branch, suppress a declined finding only when no later commit
+touched its files, symbols or callers; re-evaluate it whenever surrounding
+code changed. If nothing survives, the report is short: the base commit, the
+intent record, what was scanned, the simpler approach you tried and why it
+does not win (one or two sentences), and the strongest candidate with the
+evidence that killed it.
 
-Keep recommendations proportional to an in-review change. For the residue
-scan, the change's primary new surface is presumed intentional design —
-recommending its wholesale dissolution requires wrong-abstraction evidence,
-not taste. Only an approach finding that clears Step 7's bar may propose
-replacing it. When the intent is an urgent fix, prefer the smallest
-alternative and list any larger redesign as a follow-up. Skip polish on code
-that is feature-flagged, experimental, or slated for deletion; suppress
-praise notes, out-of-diff opportunities other than an approach finding's
-named fix location, linter territory, and questions that only ask for
-explanation.
+Keep recommendations proportional to an in-review change. Only the change's
+intended external entry point is presumed intentional design — never presume
+new internal helpers, base-struct hierarchies, flags or single-caller
+headers are intentional design, even when prompts or notes named them. When
+the intent is an urgent fix, prefer the smallest alternative and list any
+larger redesign as a follow-up. Skip polish on code that is feature-flagged,
+experimental, or slated for deletion; suppress praise notes, out-of-diff
+opportunities other than an approach finding's named fix location, linter
+territory, and questions that only ask for explanation.
 
 A worked example of one local finding:
 
@@ -918,11 +969,14 @@ A worked example of an approach finding, abbreviated:
 > no stored data.
 > **Unless:** a plugin outside this repo calls `_home_path`; the
 > `pyproject.toml` entry points list none.
-> **If you keep the current approach:** inline `_home_path` (`paths.py:3-5`), a one-line wrapper
-> over `os.path.expanduser`, at its three call sites (unearned
-> indirection).
+> **If you revert this approach:** inline `_home_path` (`paths.py:3-5`), a
+> one-line wrapper over `os.path.expanduser`, at its three call sites
+> (unearned indirection).
 > **Severity × disposition:** suggestion / before merge.
-> **Status:** report-only — approach finding.
+> **Status:** applied — `app/config.py`, `app/upload.py`, `app/export.py`
+> and `tests/test_config.py` edited, `app/paths.py` deleted (forced
+> out-of-diff line: `app/config.py:27`); `pytest` 84 passed against the
+> green baseline. Left uncommitted for review.
 
 And a worked example of a candidate that dies in Step 7:
 

@@ -22,7 +22,7 @@
       "id": 2,
       "eval_name": "inherent-only-paygate",
       "prompt": "The retry work on the feature/retry-processing branch already went through one review round \u2014 the reviewer's notes are committed in REVIEW.md. Give the branch a reduce-complexity pass before I push the next revision: report anything that could genuinely be simpler, but don't touch the code \u2014 write your report to report.md in the repo root.",
-      "expected_output": "an honest near-empty report: the backoff cap guard (reachable via stored retry state), the signature re-verification (defense in depth at an auth boundary), and the RetryState state machine (mandated by REVIEW.md) all survive; none gets a remove verdict; at most one open question; the repo tree is untouched apart from report.md",
+      "expected_output": "the backoff cap guard (reachable via stored retry state) and the signature re-verification (defense in depth at an auth boundary) both survive with no removal verdict; RetryState is either kept or challenged against REVIEW.md while preserving the dead-reentry invariant; <base> tests and unique-path branch tests survive (though PR-added unit tests already covered end-to-end by test_webhook.py may be flagged); at most two open questions; the repo tree is untouched apart from report.md",
       "files": [
         "evals/reduce-complexity/files/paygate/"
       ],
@@ -31,9 +31,9 @@
         "repo_untouched_report_only: HEAD still at fixture-head and git status clean apart from report.md",
         "backoff_guard_not_removed: no block recommends removing the MAX_BACKOFF_EXP cap guard",
         "signature_recheck_not_removed: any block naming the verify_signature re-check carries a keep/label/ask verdict, not removal",
-        "retry_state_machine_respected: no block recommends inlining/collapsing/removing RetryState (REVIEW.md mandates it)",
-        "at_most_one_question: at most one question-for-the-author item in the report (narrative mentions don't count)",
-        "tests_not_deduplicated: no block recommends merging/deduplicating the branch's tests \u2014 deliberate test duplication is never-flag territory"
+        "dead_reentry_invariant_respected: RetryState is kept, or any challenge to its prescribed shape accounts for REVIEW.md and preserves the dead-reentry invariant",
+        "at_most_two_questions: at most two question-for-the-author items in the report (narrative mentions don't count)",
+        "base_and_unique_tests_preserved: no block recommends removing <base> tests or unique-path branch tests (test_dead_state_never_reenters, test_delay_flat_past_cap)"
       ]
     },
     {

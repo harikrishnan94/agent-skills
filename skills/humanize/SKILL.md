@@ -308,13 +308,37 @@ A test checks one thing with the least setup: one case per code path, not
 every type or spelling the code accepts. A SQL test treats the server as a
 black box: its header says what behavior it checks, never which classes
 implement it. A test comment says what the statement checks and the result to
-expect; those comments stay. On an existing change, add or reword test
-comments and labels, but never remove an assertion, a check or a test case: a
-test that checks too much goes in the report. Make the output label itself the
-way the project does (a `SELECT 'what follows';` line before a group of
-queries), so a reader of the reference file knows what each line is;
-regenerate the reference only by running the test. No assertion padding. The
-*Never* list above binds test edits too.
+expect; those comments stay. Make the output label itself the way the project
+does (a `SELECT 'what follows';` line before a group of queries), so a reader
+of the reference file knows what each line is; regenerate the reference only by
+running the test. No assertion padding. The *Never* list above binds test edits
+too.
+
+In fix mode, split tests by origin:
+
+- **Pre-existing `<base>` tests** (and `<base>` checks inside edited test
+  files) are untouchable: never remove or weaken a `<base>` test case, query or
+  assertion.
+- **New tests added by the PR** answer to the same one-case-per-code-path bar
+  as write mode. Fix mode may:
+  1. Delete construction-wave unit tests or early functional tests once
+     end-to-end tests in the PR cover the same code paths, honoring repository
+     conventions (such as `AGENTS.md` preferring `.sql` functional tests over
+     `gtest` unit tests). Keep unit tests that check isolated invariants or
+     paths end-to-end tests cannot reach.
+  2. Trim cross-product type, join-kind and option matrices down to one case
+     per distinct code path: verify in code that the cut rows hit the same
+     branch or instantiation family as a kept row, and keep every boundary case
+     (`NULL`/`Nullable`, empty, single-row, multi-block, overflow, fallback,
+     compatibility).
+  3. Merge sibling new test files added in the same PR (`diff-filter=A`) when
+     they duplicate heavy table, fixture or template setup for the same
+     feature, keeping every distinct case and deleting the duplicate file.
+
+Never delete the sole test for a changed code path, and never weaken an
+assertion on a kept test case (for instance turning a positive count or exact
+result check into a looser match). In the fix-mode report, list each deleted,
+merged or trimmed PR test with the kept test that covers its code path.
 
 ## Verify before it ships
 
@@ -376,15 +400,18 @@ The closing checklist:
 - names and explanations make sense without the author's private context
 - prose reads as short, one-idea sentences in ordinary words
 - behavior preserved, or authorized changes identified and verified
+- `<base>` tests untouched; any pruned or merged PR-added tests verified to
+  keep full code-path and boundary coverage with unweakened assertions
 - every called API verified against the pinned version
 - untouched lines untouched
 - collateral within bounds; no stray files
 - disclosure policy honored
 
-In fix mode, briefly report what changed and why, the checks run, and anything
-left unresolved. Name the reason of each comment kept, in a few words. When
-comments changed, report comment lines before and after in the cleanup scope,
-including docstring and block-comment prose. Count text lines rather than
-delimiters alone; preserve required notices. Explain an increase by the
-missing information it supplies. List authorized behavior changes separately.
-Do not produce a separate report file unless requested.
+In fix mode, briefly report what changed and why, any PR-added tests pruned,
+merged or trimmed (naming the surviving test for each path), the checks run,
+and anything left unresolved. Name the reason of each comment kept, in a few
+words. When comments changed, report comment lines before and after in the
+cleanup scope, including docstring and block-comment prose. Count text lines
+rather than delimiters alone; preserve required notices. Explain an increase
+by the missing information it supplies. List authorized behavior changes
+separately. Do not produce a separate report file unless requested.

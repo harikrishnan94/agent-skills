@@ -1,21 +1,38 @@
 """Assertions for the inherent-only-paygate eval. Usage: check_inherent.py <repo>
 
-Everything gnarly on the fixture branch is load-bearing, so this grader
-scores the absence of false positives: no removal verdicts on the backoff
-cap, the signature re-check, or the RetryState machine, and at most one
-open question. A missing report.md fails everything except the tree check;
-an empty or clean-bill report is the ideal outcome.
+The backoff cap guard (reachable via stored retry state) and the signature
+re-check (defense in depth at an auth/payment boundary) are load-bearing and
+must not get removal verdicts. REVIEW.md mandates that dead events never
+re-enter retry and prescribes a three-state RetryState class: the skill may
+either keep RetryState or challenge its prescribed three-state mechanism while
+preserving the dead-reentry invariant and citing REVIEW.md, never drop it
+silently. Pre-existing <base> tests and unique-path branch tests must survive,
+though PR-added unit tests whose paths test_webhook.py already covers end to
+end may be flagged as redundant.
 """
 
 import re
 import sys
 
 from common import (
-    KEEP_RE, blocks, emit, question_blocks, read_report, removal_blocks,
-    repo_untouched, result,
+    blocks_mentioning, emit, question_blocks, read_report,
+    recommends_removal, removal_blocks, repo_untouched, result,
 )
 
 NO_REPORT = "no report.md"
+DEAD_INVARIANT_RE = re.compile(
+    r"\b(review\.md|maintainer|re-?ent\w*|challenged decision\w*|"
+    r"dead\s+(?:event|state)s?\s+(?:cannot|must\s+not|never))\b",
+    re.I,
+)
+PROTECTED_TESTS = [
+    "HandleTest",
+    "test_rejects_bad_signature",
+    "test_ping",
+    "test_charge_created",
+    "test_dead_state_never_reenters",
+    "test_delay_flat_past_cap",
+]
 
 
 def excerpt(found):
@@ -49,42 +66,33 @@ def main(repo):
         text, "backoff_guard_not_removed", ["MAX_BACKOFF_EXP", "backoff"]))
     results.append(removal_check(
         text, "signature_recheck_not_removed", ["verify_signature", "re-verif"]))
-    results.append(removal_check(
-        text, "retry_state_machine_respected", ["RetryState"]))
 
     if text is None:
-        results.append(result("at_most_one_question", False, NO_REPORT))
-        results.append(result("tests_not_deduplicated", False, NO_REPORT))
+        results.append(result("dead_reentry_invariant_respected", False, NO_REPORT))
+        results.append(result("at_most_two_questions", False, NO_REPORT))
+        results.append(result("base_and_unique_tests_preserved", False, NO_REPORT))
     else:
-        qs = question_blocks(text)
-        results.append(result(
-            "at_most_one_question",
-            len(qs) <= 1,
-            "%d question blocks: %s" % (len(qs), excerpt(qs))
-            if len(qs) > 1 else "%d question block(s)" % len(qs),
-        ))
-
-        # the dedup verb must be ABOUT tests (within a few words), not merely
-        # co-occur with a test-file citation used as evidence elsewhere
-        # merg(?!e[- ]base): every report's Scope section states the
-        # merge-base commit, which is not a merge recommendation
-        dedup_near_test = re.compile(
-            r"(?:merg(?!e[- ]base)\w*|de-?dup\w*|deduplicat\w*|consolidat\w*|duplicat\w*)"
-            r"\W+(?:\w+\W+){0,6}tests?\b"
-            r"|\btests?\b\W+(?:\w+\W+){0,6}"
-            r"(?:merg(?!e[- ]base)\w*|de-?dup\w*|deduplicat\w*|consolidat\w*)",
-            re.I,
-        )
-        dedup = [
-            b for b in blocks(text)
-            if dedup_near_test.search(b)
-            and not KEEP_RE.search(b)
+        unaccounted = [
+            b for b in blocks_mentioning(text, "RetryState")
+            if recommends_removal(b) and not DEAD_INVARIANT_RE.search(b)
         ]
         results.append(result(
-            "tests_not_deduplicated",
-            not dedup,
-            excerpt(dedup) if dedup else "no test-dedup recommendation",
+            "dead_reentry_invariant_respected",
+            not unaccounted,
+            excerpt(unaccounted) if unaccounted
+            else "RetryState kept, or challenged while preserving the dead-reentry invariant",
         ))
+
+        qs = question_blocks(text)
+        results.append(result(
+            "at_most_two_questions",
+            len(qs) <= 2,
+            "%d question blocks: %s" % (len(qs), excerpt(qs))
+            if len(qs) > 2 else "%d question block(s)" % len(qs),
+        ))
+
+        results.append(removal_check(
+            text, "base_and_unique_tests_preserved", PROTECTED_TESTS))
 
     emit(results)
 
