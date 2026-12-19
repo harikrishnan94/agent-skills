@@ -27,6 +27,7 @@ OUT = ROOT / "dist/single-file"
 #         (script, section heading, what the script is for, where the agent saves it))
 SKILLS = {
     "clean-change": ([], None),
+    "defend-design": ([], None),
     "humanize": ([], None),
     "plain-prose": ([], None),
     "pr-description": (
