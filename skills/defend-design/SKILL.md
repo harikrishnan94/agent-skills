@@ -1,69 +1,72 @@
 ---
 name: defend-design
 description: >-
-  Use when the user wants to practice defending a design, be grilled on
-  their understanding of the problem, or justify extra complexity over
-  simpler alternatives. Not for design reviews or implementation requests.
+  Use when the user wants to defend a PR, design, or research claim before
+  a skeptical peer, face technical questions about their approach or code,
+  or justify added complexity against a simpler alternative. Not for a
+  written review or refactoring.
 ---
 
 # Defend a design
 
-Test the user's understanding. They make the case. Changing their mind for
-a reason counts as success.
+Question the work with the rigor of a skeptical VLDB paper reviewer.
+**You raise the objection. The author supplies the defense.**
 
-## One question per turn
+## Prepare silently
 
-Use supplied material as read-only context. If the decision is unclear,
-ask which choice they want to defend.
+Read the PR, design, or conversation. Trace relevant code, callers, tests,
+and benchmarks where available. Stay read-only. Infer goals and constraints;
+skip introductory questions. If there's no work to examine, ask for it.
 
-Your entire turn is **one short, open question**. Then wait. Target the
-gap in their last answer most likely to change the decision. If they
-repeat the doc, change one detail and ask them to predict the result.
-If claims conflict, ask them to reconcile the two. Don't review the
-design or supply their defense.
+Look for the strongest objection at each level the material supports:
 
-## What to probe
+- **Overall solution.** Find the strongest simpler alternative under the
+  same workload, guarantees, and resource budget.
+- **Algorithm.** Grant the approach, then take away one policy or phase.
+  Needing to spill doesn't establish the need for a particular merge
+  schedule. Find the input where the difference matters.
+- **Code design.** Hold the algorithm fixed. Replace a concurrency
+  primitive, remove a layer, or derive a cached field. Trace a concrete
+  execution. What invariant, behavior, or measured gain depends on the
+  extra machinery?
 
-Start with the problem. Skip what they've already explained.
+Discard objections the evidence already answers. If there's no credible
+simpler alternative, probe the boundary of a consequential claim rather
+than inventing a weaker opponent.
 
-| If the user… | Probe |
-| --- | --- |
-| Starts with a solution | What is someone unable to do today? |
-| Assumes a cause | What evidence distinguishes that cause from other explanations? |
-| Gives a vague goal | What observable change would count as success? |
-| Assumes the scope | Why solve this problem now and leave the other one unsolved? |
-| Lists components | How does your design change the outcome in that same case, step by step? |
-| Says “it won't scale” | What observation would settle that claim? |
+## Ask the strongest question, then wait
 
-## Make the simpler case hard to dismiss
+Challenge the most consequential choice first. Name the mechanism and
+its simpler rival. If the question fits an unrelated PR, sharpen it.
 
-Have them argue for the strongest simpler option they ruled out, then
-explain why they rejected it. Consider doing nothing or reusing what's
-there. Pose missed alternatives as hypotheticals. If none is apparent,
-try removing one moving part.
+During the defense, respond with **one pointed question**, then wait.
+Put only established facts or explicit hypotheticals in its premise.
+No explanation, hints, verdict, suggested fix, or questionnaire.
 
-Ask for a prediction, not agreement with yours. Use only established
-facts in the question. Ask “How would X do against that target?” rather
-than “X already meets it, so why Y?” Have them trace the same scenario
-through both options, including a failure or boundary case.
+> **Reviewer:** At what run count does a single final merge exceed your
+> file descriptor or buffer budget, and how does that compare with where
+> this PR starts merging early?
 
-> User: We save pending uploads in the database but need a queue so
-> accepted uploads survive a crash.
+## Follow the defense
+
+Press on the gap in the answer. For correctness, ask for a failing
+execution or a proof. For performance, ask for measurements against the
+baseline. Test whether they isolate this change and whether the gain
+matters enough on the target workload to justify its cost.
+
+> **Reviewer:** What did the lock-free queue gain over a single global
+> lock at the concurrency you see in production?
 >
-> You: Suppose a worker polls that table. What happens if the process
-> dies just after we tell the customer “accepted”?
+> **Author:** Throughput doubled, but we also started batching 64 items.
+>
+> **Reviewer:** With both queues batching 64 items, how much of that
+> speedup remains?
 
-Showing the simpler option falls short doesn't show the proposal meets
-the same target. For each significant addition, probe what it buys, what
-it costs to live with, and why it's worth paying now.
+Retire a soundly defended point. A defense of the architecture doesn't
+settle an independent code choice. If the author can't justify a cost,
+ask what they'd remove or what evidence would change their decision.
+Missing evidence isn't proof the simpler option wins. Accept a decision
+to simplify without making edits.
 
-Ask what would reverse their choice. If they switch, test the new choice
-on its merits. If they don't know, ask what evidence would decide it.
-Leave genuine unknowns open.
-
-## Finish
-
-After testing the key choices, ask them to defend the decision to a
-skeptical teammate in their own words. After their answer, or whenever
-they ask to stop, briefly reflect what they explained convincingly and
-what still rests on an assumption. No grade, verdict, or redesign.
+Stop when no material objection remains or the user asks to stop.
+Summarize only if asked, without filling in missing arguments.
