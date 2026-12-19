@@ -116,11 +116,13 @@ explanation, the findings, and the other pass's report.
 
 - `clean-change`, invoked as "report only", on the whole production diff
   `<base sha>..<head sha>` and the PR description. Run it yourself, not in a
-  subagent, so that it can start its own: one fresh subagent per group of
-  related files, each judging its files with `reduce-complexity` and
-  `humanize`. Their briefs carry the intent record, the PR text and the
-  review threads, never this review's explanation or findings. It edits
-  nothing and returns one report.
+  subagent, so that it can start its own, in two phases: fresh subagents
+  that record the contracts of each group of related files, then a fresh
+  set that gets every contract and judges its files with
+  `reduce-complexity` and `humanize`. Their briefs carry the problem the PR
+  solves as fixed and its solution as open, with the PR text and the review
+  threads, never this review's explanation or findings. It edits nothing
+  and returns one report.
 - `plain-prose` on the PR description and changelog entry. When the host can
   dispatch subagents, it gets a fresh one, at the same time as
   `clean-change` when the host allows. The brief is the skill, the
@@ -128,8 +130,8 @@ explanation, the findings, and the other pass's report.
   inherits this review's context is not independent; run that pass yourself.
 
 A pass still runs when the host has no subagents, or a subagent cannot be
-started or returns nothing. Run it yourself; `clean-change` then judges its
-groups one after another.
+started or returns nothing. Run it yourself; `clean-change` then does both
+phases itself, one group after another.
 
 What holds becomes a Finding, in your own words. Drop what fails a check
 against the source, and pre-existing issues the PR does not touch. A pass's

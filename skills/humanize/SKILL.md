@@ -12,7 +12,8 @@ description: >-
   of related files in parallel. Keeps a comment only for a reason it states, so
   history, process and benchmark narration goes; removes planning leftovers and
   unexplained labels while preserving behavior; leaves code shape to
-  reduce-complexity. Keeps comments, commit messages and PR text in plain
+  reduce-complexity. States each contract once at its owner, with one term
+  per concept. Keeps comments, commit messages and PR text in plain
   sentences. Honors required AI disclosure.
 ---
 
@@ -59,9 +60,13 @@ rationale to justify keeping code or a comment.
 - **Comments.** Every comment the change adds or edits stays only for a
   reason it states (*Comments*). History, process, measurements and pointers
   to tests are never a reason.
-- **Names.** One plain term per concept, and names that say what the thing
-  is (*Naming*).
-- **Tests.** One thing per case, with the least setup (*Tests*).
+- **Contracts.** Each guarantee the change gives is stated once, at the
+  unit that gives it, where a reader of any consumer will look (*Where a
+  fact belongs*).
+- **Names.** One plain term per concept, in the code and in everything a
+  user sees, and names that say what the thing is (*Naming*).
+- **Tests.** One thing per case, with the least setup, and a test at the
+  unit for each contract no whole-system run can isolate (*Tests*).
 - **Prose.** Comments, commit messages and PR text in plain sentences
   (*Plain sentences*).
 - Anything else a careful engineer of this project would not have written,
@@ -137,6 +142,16 @@ docstrings, a README, or PR text to reduce the count. Test comments follow
 you keep or rewrite a comment, check whether its fact already lives where a
 reader of that line will look:
 
+- **The owner.** A contract (a guarantee, a range, a layout, an order of
+  calls, a lifetime, what may run at the same time) belongs at the
+  declaration of the unit that gives it: its class or function comment,
+  its header. A reader of any consumer looks there. A contract stated only
+  at one consumer, in a test, in the PR text or in a review reply is
+  missing for the next reader of the code. State it at the owner once, in a
+  line or two, and delete the copies. Write only what the code verifiably
+  gives; a guarantee you cannot verify is a question for the author, not a
+  comment. In fix mode this is one of the few comments to add, and the
+  report says what readers were missing.
 - **The callee.** Read the name and doc comment of the function the line
   calls. If they already say why the call is made, a call-site comment
   repeats them: delete it. Put a missing fact on the callee once, not on
@@ -160,7 +175,7 @@ reader of that line will look:
 Run the checks on the whole comment first, then again on whatever a cut
 leaves. The sentence that survives a cut is a new comment and needs its own
 reason to stay. "Nothing near this line says so" is not that reason when
-the callee, the commit message or the sibling says it. Nor is "the line
+the owner, the callee, the commit message or the sibling says it. Nor is "the line
 looks unnecessary without it": when a test fails without the line and the
 commit message says why it is there, the line needs no defense in a
 comment. A fact stays only when it is one of the reasons above and no check
@@ -295,6 +310,17 @@ Never, in any mode:
   pick the one that says what the mechanism does — not the one used more
   often, and not the one in the PR text — and use it in every name, comment
   and message the change adds.
+- The same holds for what a user or operator sees: settings, metrics and
+  events, plan and log output, error messages, docs and file names. List
+  every name the change gives one feature across them. Two terms for it,
+  or a term that differs from the code's, is a finding, and so is one
+  event, counter or status that covers several distinct outcomes: a reader
+  of it cannot tell which one happened. These names are cheap to change
+  only before the first release. A public name is the author's decision:
+  report the list and propose one term; rename internal names yourself.
+- A setting's or option's description says what the user controls and what
+  they will observe. How the code does it stays in the code: an
+  implementation detail in user documentation becomes a promise.
 - A rename that makes a name say what the thing is in the project's terms is
   welcome (`stored_columns` for a table of blocks becomes `stored_blocks`),
   and so is any other edit that makes the code read better while behavior
@@ -314,6 +340,14 @@ of the reference file knows what each line is; regenerate the reference only by
 running the test. No assertion padding. The *Never* list above binds test edits
 too.
 
+A contract of one unit (a layout, a boundary, equal results from two paths,
+a bound, termination) that no whole-system run can isolate gets a test at
+that unit. A whole-system test passes through such a contract, and another
+path can hide its failure. A project's preference for end-to-end tests is
+about behavior a user can see and does not remove this test. In write mode,
+write it. In fix mode, list each such contract that has no test at its unit
+in the report; adding the test there is the author's call.
+
 In fix mode, split tests by origin:
 
 - **Pre-existing `<base>` tests** (and `<base>` checks inside edited test
@@ -324,8 +358,9 @@ In fix mode, split tests by origin:
   1. Delete construction-wave unit tests or early functional tests once
      end-to-end tests in the PR cover the same code paths, honoring repository
      conventions (such as `AGENTS.md` preferring `.sql` functional tests over
-     `gtest` unit tests). Keep unit tests that check isolated invariants or
-     paths end-to-end tests cannot reach.
+     `gtest` unit tests). Never delete a unit test that isolates a contract
+     of its unit or checks a path end-to-end tests cannot reach: "an
+     end-to-end test runs this code" does not cover it.
   2. Trim cross-product type, join-kind and option matrices down to one case
      per distinct code path: verify in code that the cut rows hit the same
      branch or instantiation family as a kept row, and keep every boundary case
@@ -397,6 +432,9 @@ The closing checklist:
   story of the change; what a cut left behind was checked again
 - in write mode, every added construct serves the final implementation, not
   an abandoned plan
+- each contract the change gives is stated once, at its owner; none lives
+  only at a consumer, in a test or in PR text
+- one term per concept, in the code and in what users see
 - names and explanations make sense without the author's private context
 - prose reads as short, one-idea sentences in ordinary words
 - behavior preserved, or authorized changes identified and verified

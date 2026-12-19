@@ -26,7 +26,7 @@ OUT = ROOT / "dist/single-file"
 # skill: (references in the order they are appended,
 #         (script, section heading, what the script is for, where the agent saves it))
 SKILLS = {
-    "clean-change": ([], None),
+    "clean-change": (["contracts.md"], None),
     "defend-design": ([], None),
     "humanize": ([], None),
     "plain-prose": ([], None),
@@ -51,6 +51,19 @@ SKILLS = {
 # source file: [(text in the source, text in the copy)]
 # The source text matches however its paragraph is wrapped.
 REWRITES = {
+    "clean-change/SKILL.md": [
+        # A single-file host has no reference file: the subagents read the
+        # Contracts section of this skill's own SKILL.md.
+        ("the absolute path of [references/contracts.md](references/contracts.md)"
+         " (resolve symlinks), to read first:",
+         "the absolute path of this skill's `SKILL.md` (resolve symlinks), to read\n"
+         "  its [Contracts](#contracts) section first:"),
+        ("the absolute path of each skill's `SKILL.md` and of"
+         " [references/contracts.md](references/contracts.md) (resolve symlinks),",
+         "the absolute path of each skill's `SKILL.md` and of this one, for its\n"
+         "  [Contracts](#contracts) section (resolve symlinks),"),
+        ("[references/contracts.md](references/contracts.md)", "[Contracts](#contracts)"),
+    ],
     "pr-description/SKILL.md": [
         ('Run `python3 "<skill dir>/scripts/check_body.py"\n'
          "   ./tmp/pr-body.md",

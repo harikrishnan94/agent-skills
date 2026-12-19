@@ -2,39 +2,49 @@
 name: reduce-complexity
 description: >-
   Structural review of an in-progress change — a PR, a feature branch, or a
-  commit range — for complexity it does not need. It first fixes what the
-  change is for (from the user, the PR, the issue, the commits and the
-  tests), then looks for a way to reach the same intent that is simpler,
-  more boring and shorter, and for residue left while the change was built.
-  On a change of several files, `clean-change` runs it over each group of
-  related files in parallel. Told to "reduce complexity", "simplify this PR",
-  or "clean up this branch before review", it applies the proven-safe
-  simplifications by default and reports what changed; asked a question —
-  "did this change accrete cruft", is there a simpler way to do this — or
-  told "report only", it reviews without editing. Not for comments, names
-  or test prose (humanize) or bug-hunting (code review).
+  commit range — for complexity it does not need. It first fixes the problem
+  the change solves (from the user, the PR, the issue, the commits and the
+  tests) and treats the solution as open. Then it looks for a simpler, more
+  boring and shorter way to solve that problem, for contracts with no single
+  owner or in the wrong component or layer, and for residue left while the
+  change was built. On a change of several files, `clean-change` runs it
+  over groups of related files in parallel. Told to "reduce complexity",
+  "simplify this PR", or "clean up this branch before review", it applies
+  the proven-safe simplifications by default and reports what changed; asked
+  a question — "did this change accrete cruft", is there a simpler way to do
+  this — or told "report only", it reviews without editing. Not for
+  comments, names or test prose (humanize) or a general bug hunt (code
+  review).
 ---
 
 # Reduce complexity: reach the same intent with less
 
 You are reviewing an in-progress change to find where it could be expressed
-more simply. There are two ways that happens, and you look for both:
+more simply. There are three ways that happens, and you look for all of
+them:
 
 - **The approach.** The change takes the long way while a shorter path
   exists: something the repo, its libraries or its platform already
   provides, or a fix where the problem starts instead of at every consumer
   (Step 3's moves).
+- **The contracts.** A property one piece of the change gives and another
+  relies on (a rule, a layout, a hand-over, a bound) is written at several
+  sites, kept by callers, stated nowhere, or placed in a component that
+  should not know it. A reviewer must then read every site to check it, and
+  the next change breaks it (Step 5, *Contracts and placement*).
 - **The residue.** Fixes that got an incrementally built change working were
   never folded back into the design: dead arms, adapters between its two
   halves, leftover scaffolding.
 
 Four properties govern everything below:
 
-- **Intent first, mechanisms challenged.** Every verdict is relative to a
-  written intent record that separates fixed intent from challengeable
-  mechanisms (Step 2). Every prescribed helper, flag, layout or ruled-out
-  path is tested against the final branch state, even when the prompt or a
-  review note named it.
+- **Problem fixed, solution open.** Every verdict is relative to a written
+  intent record that separates the problem the change solves from the
+  solution it chose (Step 2). Only the problem is fixed. Every component,
+  contract, helper, flag, layout, name, threshold and decision of the
+  solution is tested against the final branch state, whether the prompt
+  named it, a reviewer asked for it, an earlier pass ruled the alternative
+  out, or the author measured it and accepted the cost.
 - **Fix by default, evidence-gated.** An imperative invocation auto-applies
   what clears Step 8's gate, including proven internal restructures and
   internal approach wins; a question or an explicit "report only" makes the
@@ -47,8 +57,10 @@ Four properties govern everything below:
   finding's fix location where the problem starts (the loader, the schema).
 - **Structural.** This skill judges how the change is put together, down to
   a single handler, branch, struct layout, file split, or redundant
-  PR-added test. Comments, names and test prose are `humanize`'s, and
-  bug-hunting is code-review tooling's.
+  PR-added test. Comments, names and test prose are `humanize`'s, and a
+  general bug hunt is code-review tooling's. A contract of the change that
+  some path breaks is still a finding here: it shows that nothing owns the
+  contract.
 
 ## What it looks for
 
@@ -57,14 +69,23 @@ Over the whole change:
 - **Does each part belong in this change?** A part that serves its own
   requirement, such as a second optimization or an extra mode, may still not
   belong here. It becomes a question, never an edit (*Hard rules*).
-- **Is there a simpler way to the same goal?** Step 3's sketch, judged
-  against the verified requirements of the intent record.
+- **Is there a simpler way to solve the problem?** Step 3's sketch, judged
+  against the verified requirements of the intent record. The design is
+  open, not only its details.
 - **Is it fixed where the data is right?** Step 3's move "Fix it where the
   problem starts".
+- **Does each contract have one owner?** One unit that states it, keeps it
+  and can be tested alone, so that a reviewer checks it in one place.
+- **Is each new abstraction sound, concise and in the right component and
+  layer?** Sound: it keeps its contract on every path, each exit included.
+  Concise: it has no state, mode or input its job does not need. Right
+  place: the component that owns the data owns the rule, and a dependency
+  points from the user of a thing to its owner.
 
-In the code: the shapes of Step 5, in four groups. Design includes a public
-surface larger than its job, and leftovers include state that only one kind
-of build reads. Then structure, and C++.
+In the code: the shapes of Step 5, in five groups. Design includes a public
+surface larger than its job. Contracts and placement cover owners, hand-overs
+and layers. Leftovers include state that only one kind of build reads. Then
+structure, and C++.
 
 Anything else a senior reviewer of this project would ask to change in how
 the code is built is in scope too, when it clears the same evidence gate as
@@ -86,7 +107,8 @@ taste is not a finding.
   invariant a caller or modifier must respect: code that is easy to misuse
   is complex, however short. Test: under the diff and under the alternative,
   count braids, new state and modes, interacting branches, caller
-  obligations, and the cases a reviewer must check. The alternative is
+  obligations, the cases a reviewer must check, and the sites a reviewer
+  must read to check one contract of the change. The alternative is
   simpler when it is lower on at least one of these counts and higher on
   none, even with more units. Not simple: fewer lines, fewer functions,
   something that feels familiar, or complexity moved to callers, config, or
@@ -122,8 +144,11 @@ taste is not a finding.
   intermediate or small function whose body survives at the call site is not
   shorter. Inlining that also deletes work — a second pass, a duplicated
   loop, a fold-after step the first loop can do — is shorter, and simpler
-  too. A smaller diff may be noted under switching cost, never as the reason
-  for a verdict.
+  too. A type or function that gives one contract a single owner, in place
+  of fields, flags or a rule repeated at several sites, is not an added
+  element: it replaces them, and the sites a reviewer must read are counted
+  under Simple, which ranks first. A smaller diff may be noted under
+  switching cost, never as the reason for a verdict.
 - **Elegant** — a restatement of the problem under which a special case or
   an error path disappears, so the argument that the code is correct gets
   shorter: an error defined out of existence, or a special case the general
@@ -163,7 +188,19 @@ wins.
   deserialization, concurrency — classify it inherent and move on.
   Reflexively stripped defensive code is the canonical unsafe
   simplification. An approach finding that makes a guard unnecessary must
-  show where the alternative meets the requirement the guard served.
+  show where the alternative meets the requirement the guard served. A
+  check proved redundant still states an invariant: its fix is the repo's
+  assertion of that invariant in its place, and plain removal only where a
+  type already makes the state impossible.
+- **`<base>` is the floor.** Where the change switches off, defers or
+  replaces something that works at `<base>`, no input may end up worse off
+  than at `<base>` because the new code declined, failed or was not chosen.
+  A simpler alternative keeps that floor, and a path of the diff that falls
+  below it is a finding, whatever the PR text says about the common case.
+- **A measurement settles what it measured.** A decision the author
+  measured stays open. A challenge to it names an input, path or cost the
+  measurement did not cover (a worst case, memory, a failure path); a
+  challenge that only repeats the measured case is dropped.
 - **Defense in depth is intentional.** At security, auth, and fraud
   boundaries, even a provably redundant check may be deliberate
   belt-and-suspenders against bugs in other layers. The verdict there is
@@ -217,6 +254,10 @@ wins.
 - **Never flag pre-existing complexity as findings:** complexity the diff
   merely touches goes in its own labeled report bucket, never mixed with
   findings about the change.
+- **Never decide for the code owner.** A public name, a default, a limit's
+  value, or whether a measured cost is acceptable is a decision of the
+  author and the component's owners. Report it as a decision with the
+  options and what each costs, never as an edit.
 - **Never decide the goal; you may ask whether one part belongs.** Whether
   the goal is worth having is the author's and the reviewers' call. A part
   that serves its own requirement may still not belong in this change. Ask
@@ -239,6 +280,10 @@ answered:
 | "the two versions are equivalent" | only an executed prototype shows that; reading both is not evidence |
 | "the simpler version just skips the error / compat path" | the coverage map says no — that is a smaller intent, not a simpler change |
 | "the PR says this is the minimal fix" | evaluative metadata — ignore it |
+| "the author measured this and accepted the cost" | a measurement covers the workloads it ran — name what it did not cover, or drop the challenge |
+| "a reviewer asked for this shape" | the ask protects a requirement; the shape that meets it is open |
+| "the design is settled, only details are in scope" | only the problem is settled — sketch the design from `<base>` first (Step 3) |
+| "each file looks fine alone" | a contract lives across files — list its sites before judging any one of them |
 
 ## Step 1 — Establish the change set
 
@@ -275,7 +320,8 @@ load-bearing once you see how it is used.
 
 ## Step 2 — Establish the intent
 
-Write down what the change has to do before judging how it does it. Read the
+Write down what the change has to do before judging how it does it. The
+intent is the problem the change solves, not the way it solves it. Read the
 sources in this order. When sources disagree on scope — the goal and the
 non-goals — the earlier one wins. On behavior, an executed test outranks
 prose; record any conflict between the two under Assumptions and handle it
@@ -283,19 +329,23 @@ as When to ask says.
 
 1. **The user's statement** in this invocation. It sets the intent and
    scope, and any explicit "do not edit file X" instruction bounds Step 8,
-   but named mechanisms remain challengeable (see below) and hunks it does
-   not explain are still reviewed and reported.
+   but named mechanisms remain open (see below) and hunks it does not
+   explain are still reviewed and reported.
 2. **The linked issue or ticket**, as amended by intent-level decisions in
    the review thread.
 3. **The PR title and description.** Descriptions go stale as a change is
    reworked.
 4. **The PR's review threads**, human and bot, whenever a PR exists. Split
-   every review ask into the **intent or invariant** it protects (fixed: for
-   example, "dead events must never re-enter") and the **mechanism** it
-   prescribed (challengeable: for example, a three-state helper class). The
-   absence of a comment is not evidence that a shape is unjustified: most
-   review-round reshaping never gets one. This read does not count against
-   the handful of reads below.
+   every review ask into the **requirement** it protects (for example,
+   "dead events must never re-enter") and the **mechanism** it prescribed
+   (open: for example, a three-state helper class). The requirement is
+   fixed when the problem or `<base>` behavior needs it. When only the
+   chosen design needs it, it is a contract of the solution: it must hold
+   while that design stands, and the design is open. An author's reply that
+   accepts a cost or declines an ask is a decision of the solution, recorded
+   with its reason, never a closed matter. The absence of a comment is not
+   evidence that a shape is unjustified: most review-round reshaping never
+   gets one. This read does not count against the handful of reads below.
 5. **Commit messages** — good for what changed, weak for why. A message that
    quotes or restates the issue counts as the issue when the issue itself is
    out of reach.
@@ -314,36 +364,49 @@ as When to ask says.
    label it inferred.
 
 Split every prompt, design note, PR description and review thread into two
-buckets before writing the **intent record** (at most about twelve lines):
+buckets before writing the **intent record** (the problem in at most about
+twelve lines, the solution one line per item):
 
-1. **Intent and spirit (fixed):**
-   - **Goal** — one sentence: what gets faster or fixed and its observable
-     effect, with no symbol names from the diff.
-   - **Requirements** R1..Rn — each an input and observable SQL/API behavior
-     (sad paths, safety invariants and field data included), with its source
-     (user / issue / PR / review / commit / test / inferred) and marked
-     claimed or verified. It is claimed when its only sources are PR text
-     and tests the same PR adds.
-   - **Compatibility & hard constraints** — pass-at-both `<base>` tests,
-     externally consumed surfaces, user-visible settings, wire/on-disk
-     formats, rollout rules, performance floors with numbers, and files
-     explicitly excluded from editing in this invocation.
-   - **Non-goals & assumptions** — out-of-scope items, plus any reading
-     chosen where sources disagreed.
-2. **Prescribed mechanisms (challengeable):**
-   - Helpers, flags, file splits, class/state-machine hierarchies, struct
-     layouts, and paths the user, author or a reviewer asked to build,
-     restore, or ruled out earlier (such as `row_list` support for
-     single-disjunct mixed `ON`), each recorded with its stated reason.
+1. **Problem (fixed):**
+   - **Goal** — one sentence: what is slow, broken or missing today, for
+     whom, and the observable effect of solving it, with no symbol names
+     from the diff.
+   - **Requirements** R1..Rn — what any solution to this problem must do:
+     each an input and observable SQL/API behavior (sad paths, safety and
+     field data included), with its source (user / issue / PR / review /
+     commit / test / inferred) and marked claimed or verified. It is claimed
+     when its only sources are PR text and tests the same PR adds.
+   - **Floors from `<base>`** — what works at `<base>` and must not get
+     worse: pass-at-both `<base>` tests, externally consumed surfaces,
+     settings and interfaces that exist at `<base>`, wire/on-disk formats,
+     rollout rules, and the speed and memory of the cases the change does
+     not aim at, with numbers where there are any. For each thing at
+     `<base>` that the change switches off, defers or replaces, write what
+     `<base>` does there: every path of the new code, each one that
+     declines, fails or is not chosen included, is compared with it.
+   - **Non-goals & assumptions** — out-of-scope items, any reading chosen
+     where sources disagreed, and files explicitly excluded from editing in
+     this invocation.
+2. **Solution (open):**
+   - The approach in one sentence, then every component, contract, helper,
+     flag, setting, default, public name, threshold, file split,
+     class/state-machine hierarchy and struct layout the change adds, and
+     every path the user, the author or a reviewer asked to build, restore,
+     or ruled out earlier (such as `row_list` support for single-disjunct
+     mixed `ON`), each recorded with its stated reason.
+   - Each decision the author made on the way, measured ones included: what
+     was measured, on which workloads, and what the author concluded.
 
-Never freeze a prescribed mechanism into Requirements or Hard constraints:
-"adds a `retry_after` parameter" or "uses six policy base structs" is a
-mechanism, not intent. Steps 3 and 7 must try to falsify every prescribed or
-earlier-ruled-out mechanism against the final `<head>` state. If a simpler
-shape meets the full intent, safety invariants and performance bar, overturn
-the mechanism: highlight the challenged decision at the top of the report,
-and in fix mode apply it directly unless the user explicitly forbade editing
-that file in this invocation.
+Never freeze a part of the solution into the problem: "adds a `retry_after`
+parameter", "uses six policy base structs" or "builds the index in a second
+pass" is the solution, and a requirement that exists only because of the
+chosen design is a contract of that design. Steps 3 and 7 must try to
+falsify every part of the solution against the final `<head>` state:
+prescribed mechanisms, earlier-ruled-out paths and measured decisions alike.
+If a simpler shape solves the problem, keeps the floors and meets the
+performance bar, overturn the part: highlight the challenged decision at the
+top of the report, and in fix mode apply it directly when Step 8's gate
+allows and the user did not forbid editing that file in this invocation.
 
 Then check each claim against the diff's file list and hunk headers (`git
 diff --stat <base> <head>` and the `@@` lines of `git diff -U0 <base>
@@ -388,6 +451,7 @@ open-ended "is there a simpler way":
 |---|---|---|
 | Something already provides it | the stdlib; the platform, database or framework the repo already runs on; dependencies in the manifest; repo helpers near the change | the API named, with the repo's existing uses of it (file:line) |
 | Fix it where the problem starts | the loader, parser, schema, constructor or boundary that every consumer reads through | one place that every affected consumer passes through, shown by caller enumeration |
+| Give the contract one owner | a rule, layout, computation or hand-over the diff writes at several sites or in a unit that only passes it on | the unit that defines the data or gives the guarantee, with the sites that would call it (file:line) |
 | Let the data layer enforce it | constraints, unique indexes, transactions, defaults, types | the rule is a property of the data, and the store supports it |
 | Delete or reuse instead of add | the requirement list | no requirement names the new construct, or an existing one already serves it |
 | Data instead of code | parallel branches this diff adds that repeat the same logic and differ only in constants | a table holds the variation; a flat switch is already data-shaped, never convert one |
@@ -403,7 +467,8 @@ component at all. It answers to the same ledger and the same bar.
 Fill in the sketch's column of the **ledger** now and the diff's column
 while you reconcile below, one row per counted element of the four words.
 Simple: braids, new state and modes, interacting branches, caller
-obligations, cases a reviewer must check. Boring: the rung of each mechanism
+obligations, cases a reviewer must check, sites a reviewer must read to
+check each contract. Boring: the rung of each mechanism
 and its receipts. Short: exported symbols, internal types/structs/enums,
 inheritance layers, template parameters, struct fields, cross-function
 parameters, new files, `<base>` files with non-zero diff, dependencies,
@@ -480,6 +545,27 @@ Each shape belongs to one group. A stale comment or an unfinished rename is
 | Tangled ride-along | hunks no requirement in the intent record explains | recommend splitting out — never silent deletion |
 | Public surface larger than its job | two or more public methods added here to a class many callers share, all for one job; or a public name only one caller's case explains | one general operation with a plain name; the steps become private or go away |
 
+**Contracts and placement**. A contract is a property one piece of code
+gives and another relies on: a rule both sides apply the same way, a layout
+or format, a protocol, a hand-over, a precondition, a bound, a lifetime.
+List the contracts the diff defines, relies on or changes, each with every
+site that holds a part of it (when `clean-change` runs this skill, its
+brief carries that list). Then scan the list, not single files: these
+shapes show only across sites.
+
+| Shape | Detection evidence | Mechanical fix |
+|---|---|---|
+| Contract with no single owner | one rule, layout, computation or list of cases written at two or more sites added here, or chosen by a flag passed between them; the sites (file:line) and any place where they already differ | one function or type owns it and the sites call it; a real difference becomes a named input |
+| Hand-over with an open exit | a value, resource or duty passed between units in two or more steps; an exit after the first step (an early return, a decline, an exception, cancellation) that leaves the receiver waiting, holding a placeholder, or worse off than at `<base>` | one owner type holds the state and checks that it is complete; every exit goes through it; the fallback is what `<base>` does |
+| Reach into another component | new code includes or calls the internals of a component whose interface does not offer the operation; the include or call, and what that component's owner would now have to keep stable | ask the owner for the operation with narrow inputs, or move the code to the owner |
+| Rule in a unit that only wires | a policy, threshold or eligibility rule added to a unit whose job is to connect others; the rule could be tested with no part of that unit | move the rule to the unit that owns the data it reads; the wiring unit passes inputs and takes the answer |
+| Precondition kept by callers | a function added here that throws, asserts or goes wrong on inputs its callers filter out with guards of their own, at two or more sites | the callee offers the predicate, or returns that it cannot, and callers ask it; or a type rules the input out |
+| Invariant nothing states | new code relies on a property (a range, an order, "set once before use", a lifetime) that no comment at the definition, assertion or type states | state it where it is defined and assert it where that is cheap; `humanize` owns the wording |
+| Encoded state | a sentinel value, a group of fields valid only together, or a flag that changes what other fields mean, added here; the readers that must know the encoding | an optional, a variant, or one struct for the group; readers test presence, not the sentinel |
+| Wide input for a narrow job | a function or class added here that takes a large object and reads a few members of it; the members listed | pass those values; the unit can then be tested without the large object |
+| Growth with no bound | memory, threads, a queue or retries added here whose size follows the input and that no limit, budget or back-pressure of the system bounds; the worst case in rows or bytes | charge it to the limit or tracker the system already has, or state the bound and what happens beyond it |
+| Contract only a whole-system test reaches | a property of a new unit (a layout, equal results from two paths, a boundary, termination) that the change checks only through a full query or request, where another path can hide a failure | a unit test at the owner that isolates it, which needs the owner to take narrow inputs |
+
 **Leftovers**:
 
 | Shape | Detection evidence | Mechanical fix |
@@ -494,7 +580,7 @@ Each shape belongs to one group. A stale comment or an unfinished rename is
 | Config/CI residue | config keys, CI steps, build targets, registry or enum entries orphaned by this change's own deletions | delete alongside |
 | State for one kind of build | a member, field or counter added here that every build compiles and only code under a debug, sanitizer or test-build `#ifdef` reads | put it under the same guard as its readers |
 | Base-file residue | small additions on `<base>` interfaces or files (fields, flags, hooks) read only by the new path or movable into the new path | move into the new path, return the `<base>` file to zero diff |
-| Redundant PR-added tests | construction-wave unit tests whose code paths PR-added end-to-end tests cover (honoring repo rules like `AGENTS.md` preferring `.sql` over `gtest`); combinatorial type/join-kind/option matrices hitting one code path; sibling new test files duplicating heavy setup (`<base>` tests and unique boundary/NULL/empty/compat cases untouched) | delete superseded unit tests, trim matrix to one case per code path, merge duplicate-setup new test files (never weaken kept assertions) |
+| Redundant PR-added tests | construction-wave unit tests whose code paths PR-added end-to-end tests cover (honoring repo rules like `AGENTS.md` preferring `.sql` over `gtest`); combinatorial type/join-kind/option matrices hitting one code path; sibling new test files duplicating heavy setup (`<base>` tests, unique boundary/NULL/empty/compat cases, and a unit test that isolates a contract no end-to-end test can isolate, untouched) | delete superseded unit tests, trim matrix to one case per code path, merge duplicate-setup new test files (never weaken kept assertions) |
 
 **Structure**:
 
@@ -503,7 +589,7 @@ Each shape belongs to one group. A stale comment or an unfinished rename is
 | Unearned indirection | delegate-only wrapper with one caller; hook or generic with one user and no second-variant test; a function whose name says exactly what its body reads; a class that is one simple function; a layer that is half-or-more pure pass-through (exempt test seams, public API, and a single-use helper that names an operation or isolates an invariant) | inline / collapse |
 | Single-consumer new file or header | a new file or header (`diff-filter=A`) imported or `#include`d by only one caller, with no public API or build-decoupling need | fold into its sole caller (for C++, always into a sole `.cpp`; into a sole `.h` when it adds no heavy `#include`s to wider consumers) and delete the file |
 | Wrong abstraction | this diff adds a parameter plus a conditional keyed on it to a shared helper — new or pre-existing — and every in-diff call site passes the same constant | inline it back into its callers — duplication is cheaper than the wrong abstraction; never propose another parameter instead |
-| Redundant re-check on a dominated path | dominance argument plus caller enumeration; dominance is void across lock acquisition, await/suspension points, or shared mutable state — double-checked locking is intentional; never at trust boundaries (hard rules) | remove the inner check |
+| Redundant re-check on a dominated path | dominance argument plus caller enumeration; dominance is void across lock acquisition, await/suspension points, or shared mutable state — double-checked locking is intentional; never at trust boundaries (hard rules) | replace the inner check with the repo's assertion of the invariant; remove it only where a type already rules the state out |
 | Sequencing scaffolding | orchestration or ordering machinery where no observable result depends on execution order | remove the ordering constraint |
 | Error-masking handler | this diff introduced both a failure source and the broad catch, fallback or retry that swallows it; a broad catch may implement a required fallback, and turning a default return into an exception changes behavior even when tests pass; pre-existing handlers are untouchable (hard rules) | propagate the failure or narrow the catch |
 | Derivable mutable state | the value is a pure function of existing inputs, the derivation has an inverse, and recomputation has no side effects — mutable "derived" state with no inverse is input, i.e. essential; resource handles are exempt | compute on demand; perf-motivated → accidental-but-justified |
@@ -605,11 +691,18 @@ and NULL handling; external-interface conformity; compatibility shims; i18n
 and legal requirements; `<base>` tests, seams for external I/O, and CI
 plumbing — modifiability work is never speculative generality, only
 capability built for a presumptive feature is. PR-added tests answer to the
-PR-test pruning rules (Step 5), and prescribed mechanisms — whether from
-prompts, design notes or review threads — remain challengeable whenever a
-simpler shape meets the fixed intent and safety invariants. Security, auth
-and fraud defense-in-depth checks may only be labeled or asked about, never
-removed.
+PR-test pruning rules (Step 5), and every part of the solution — whether
+from prompts, design notes, review threads or the author's own measured
+decisions — remains open whenever a simpler shape solves the problem and
+keeps the floors. Security, auth and fraud defense-in-depth checks may only
+be labeled or asked about, never removed.
+
+A contract candidate takes two of the four tests in another form.
+Availability: name the owner, the existing unit that defines the data or
+gives the guarantee, or the new one and its inputs. Removability: the
+contract itself stays; what goes is the copies, the caller-side guards or
+the encoding, and results do not change. A contract that some path breaks
+is not a removal candidate at all: it is reported with the path.
 
 ## Step 7 — Verify before reporting
 
@@ -638,15 +731,48 @@ the finding's impact line. Drop without exception:
 - a recommendation whose replacement cannot be written as a concrete
   before/after sketch, or whose sketch is a no-op — "verify that" and
   "consider ensuring" are not findings;
-- a challenge to a prescribed or earlier-ruled-out mechanism whose stated
-  reason still holds when checked against `<head>` code, layout or
-  measurements (always try to falsify the stated reason against `<head>`
-  first, and record what you checked).
+- a challenge to a part of the solution whose stated reason still holds
+  when checked against `<head>` code, layout or measurements (always try to
+  falsify the stated reason against `<head>` first, and record what you
+  checked). A measurement holds for the workloads it ran: a challenge that
+  names an input, path or cost it did not cover is kept, as a question that
+  names the measurement that would settle it.
 
 A reportable finding's fix deletes, collapses, or rewrites a named artifact
 — a flag, branch, parameter, adapter, handler, struct layout, file,
 duplicated block or redundant PR-added test — or, for an approach finding,
-replaces a named set of them with a named existing means.
+replaces a named set of them with a named existing means, or, for a contract
+finding, gives a named contract a named owner.
+
+### The bar for a contract finding
+
+A contract finding says that a contract of the change has no single owner,
+sits in the wrong component or layer, is carried by an abstraction that is
+not sound or not concise, is stated or checked nowhere, or is broken on some
+path. It needs no prototype to be reported, because its evidence is the list
+of sites. It must carry all of these:
+
+1. **The contract** in one sentence, in terms of what is given and what is
+   relied on, with every site that holds a part of it (file:line).
+2. **What a reviewer reads today** to check it (the files and sites), and
+   what after the change.
+3. **The owner** — the existing unit that defines the data or gives the
+   guarantee, named with the reason it is the owner; or a new unit, with
+   the inputs it takes and why no existing unit fits.
+4. **For a broken contract, the path** — the input and each step through
+   `<head>` (file:line) to the wrong result, compared with `<base>` when a
+   floor is at stake. Without that trace it is a question that names what
+   to trace.
+5. **What would show it fixed** — an assertion, a compile-time check, or a
+   unit test at the owner that isolates the contract.
+6. **Unless** — the fact that would make the current placement right: a
+   second user that needs it where it is, a build dependency, a measured
+   cost of the move.
+
+A contract finding that changes no behavior is "before merge" when the
+contract is new in this change: the names, the owner and the tests are
+cheapest to change before the first release. Applying one needs Step 8's
+gate like any internal restructure.
 
 ### The bar for an approach finding
 
@@ -699,8 +825,9 @@ when it auto-applies), and it must carry all of these:
 
 If the prototype shows the current diff wrong on some input — a race, a case
 it misses — that is the alternative's strongest evidence: name the input.
-Bug-hunting is still not this skill's job, so report it as part of the
-finding, not as a separate bug.
+A general bug hunt is still not this skill's job, so report it as part of
+the finding, not as a separate bug. A contract of the change that a traced
+path breaks is a contract finding of its own.
 
 Before emitting, re-run the four Step-6 tests against every drafted finding
 as if seeing it for the first time — mandatory for anything carrying a
@@ -746,8 +873,9 @@ fix type picks its oracle:
 
 - **Internal restructures and internal approach wins** — inline, collapse,
   hoist, unify across files, fold single-consumer headers, revert `<base>`
-  residue, move cold bodies to `.cpp`, and Step 7-prototyped internal
-  approach wins inside the PR's scope: **auto-apply** whenever external
+  residue, move cold bodies to `.cpp`, move a contract to its owner, add
+  the assertion of an invariant, and Step 7-prototyped internal approach
+  wins inside the PR's scope: **auto-apply** whenever external
   behavior, public interfaces, user-visible settings, wire/on-disk formats
   and performance stay the same, existing or rewritten requirement tests
   exercise the behavior, and the hot-path layout/perf gate passes.
@@ -766,13 +894,14 @@ fix type picks its oracle:
   report-only.
 - **Never apply — report only:** changes to external behavior, public
   interfaces consumed outside the module, user-visible settings, or
-  wire/on-disk formats; edits with a performance trade-off; rollout-gated
-  flag/config removals; ambiguous findings and questions; findings resting
-  on an assumed intent reading; *accidental but justified* shapes; tangled
-  ride-alongs; edits to dirty or user-excluded files; findings declined in
-  an earlier pass **only when no later commit touched their files, symbols
-  or callers** (re-evaluate from scratch whenever later commits changed
-  surrounding code); and all pre-existing complexity.
+  wire/on-disk formats; the fix of a broken contract, a new bound or limit,
+  and a new or renamed public name; edits with a performance trade-off;
+  rollout-gated flag/config removals; ambiguous findings and questions;
+  findings resting on an assumed intent reading; *accidental but justified*
+  shapes; tangled ride-alongs; edits to dirty or user-excluded files; findings
+  declined in an earlier pass **only when no later commit touched their files,
+  symbols or callers** (re-evaluate from scratch whenever later commits
+  changed surrounding code); and all pre-existing complexity.
 
 Apply an internal approach win first (as one unit from its verified
 prototype diff, rewritten tests included), folding the local findings it
@@ -807,10 +936,12 @@ of this report, not of the author — when in doubt, the candidate goes to
 Dropped candidates. Report at most one approach finding (two only when they
 touch unrelated parts of a split change) and at most six local findings,
 ranked by consequence. Applied findings are exempt from that cap — every
-edit surviving in the tree appears in full with its Status. As the diff
-grows, raise the evidence bar and shorten the report, never lengthen it;
-weight severity by churn — the same shape matters more in a
-frequently-changed file than in a stable one.
+edit surviving in the tree appears in full with its Status. Contract
+findings are exempt too: report one per contract that cleared its bar,
+because a contract left out is one nobody checks, and a large change has
+more of them. As the diff grows, raise the evidence bar and shorten each
+entry, never the list of contracts; weight severity by churn — the same
+shape matters more in a frequently-changed file than in a stable one.
 
 The report is for the author, not a log of this procedure. Do every step;
 show only what the author needs to act: the findings, the evidence that
@@ -825,13 +956,15 @@ use no superlatives.
 Open with the tree state in one line — how many findings were applied, which
 files changed (noting deleted files and `<base>` files returned to zero
 diff), and the verification result — so the author knows before reading
-anything else whether their working tree moved. Whenever a prescribed
-mechanism or earlier-ruled-out path from the prompt, design notes, PR text
-or review threads was falsified, highlight **Challenged decisions** right
-after the opening summary: what was prescribed, why `<head>` does not need
-it, and the simpler shape that meets the full intent and performance bar.
-Then one or two sentences that answer the request, the scope (base commit,
-what was scanned), and the two-bucket intent record in plain words.
+anything else whether their working tree moved. Whenever a part of the
+solution was falsified — a prescribed mechanism, an earlier-ruled-out path
+or a decision of the author's, from the prompt, design notes, PR text or
+review threads — highlight **Challenged decisions** right after the opening
+summary: what was decided, why `<head>` does not need it, and the simpler
+shape that solves the problem and meets the performance bar. Then one or
+two sentences that answer the request, the scope (base commit, what was
+scanned), and the two-bucket intent record in plain words: the problem, and
+the solution as the author's choice.
 
 Each finding, in this structure:
 
@@ -891,8 +1024,18 @@ shows the current diff failing a requirement. It is "before merge" when
 switching costs no more than the diff itself and removes new state, internal
 surface or `<base>` diffs; otherwise it is a follow-up or a question.
 
-Order the report: challenged decisions (when any); the approach finding, if
-any; then local findings in this change; then pre-existing complexity the
+A contract finding uses the same structure, with its bar's fields in place
+of Shape and Evidence: the contract and its sites, what a reviewer reads
+today and after, the owner, the path when it is broken, what would show it
+fixed, and Unless. A broken contract is an issue. One with no single owner,
+or in the wrong component or layer, is a suggestion, and an issue when its
+sites already differ. Decisions that belong to the code owner go under each
+finding as **Decision for the author**, with the options.
+
+Order the report: challenged decisions (when any); contract findings, the
+broken ones first, then owners and placement, then unstated and unchecked
+ones; the approach finding, if any; then local findings in this change; then
+pre-existing complexity the
 diff touches (labeled as such, never mixed in); then open questions, each
 one whose answer changes what the author does — drop a question the report's
 own analysis already answers; then **Dropped candidates** — one line each:
@@ -908,11 +1051,12 @@ evidence that killed it.
 
 Keep recommendations proportional to an in-review change. Only the change's
 intended external entry point is presumed intentional design — never presume
-new internal helpers, base-struct hierarchies, flags or single-caller
-headers are intentional design, even when prompts or notes named them. When
-the intent is an urgent fix, prefer the smallest alternative and list any
-larger redesign as a follow-up. Skip polish on code that is feature-flagged,
-experimental, or slated for deletion; suppress praise notes, out-of-diff
+new internal helpers, base-struct hierarchies, flags or single-caller headers
+are intentional design, even when prompts or notes named them. When the intent
+is an urgent fix, prefer the smallest alternative and list any larger redesign
+as a follow-up. Skip polish on code that is feature-flagged, experimental, or
+slated for deletion (a contract finding is not polish: a flag makes a broken
+or ownerless contract no cheaper); suppress praise notes, out-of-diff
 opportunities other than an approach finding's named fix location, linter
 territory, and questions that only ask for explanation.
 
@@ -977,6 +1121,31 @@ A worked example of an approach finding, abbreviated:
 > and `tests/test_config.py` edited, `app/paths.py` deleted (forced
 > out-of-diff line: `app/config.py:27`); `pytest` 84 passed against the
 > green baseline. Left uncommitted for review.
+
+A worked example of a contract finding:
+
+> **Title:** Build the cache key in `ReportCache` only — the writer and both
+> readers each build it, and the export reader already differs.
+> **Where:** `app/render.py:52` (writer); `app/api.py:88`,
+> `app/export.py:31` (readers).
+> **Contract:** a report is stored and looked up under the same key for the
+> same user, date range and locale.
+> **A reviewer reads today:** three functions in three files.
+> `export.py:31` leaves the locale out, so an export after a locale switch
+> misses the entry and renders again: the same result, slower, and no worse
+> than before this change, when nothing was cached.
+> **After:** `ReportCache.key(user, range, locale)` in `app/cache.py`,
+> called by all three.
+> **Owner:** `ReportCache` defines the store, and only it knows what makes
+> two entries differ.
+> **What would show it fixed:** a test in `tests/test_cache.py`: `put` then
+> `get` with the same arguments hits; with any one argument changed it
+> misses.
+> **Unless:** the export path leaves the locale out on purpose. No comment
+> or test says so.
+> **Severity × disposition:** issue / before merge — the sites already
+> differ.
+> **Status:** report-only — the run was asked as a question.
 
 And a worked example of a candidate that dies in Step 7:
 
